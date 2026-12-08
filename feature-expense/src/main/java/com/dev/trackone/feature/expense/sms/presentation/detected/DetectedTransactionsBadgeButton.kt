@@ -21,8 +21,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.feature.expense.R
-import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.SoftTheme
 
 private const val MAX_BADGE_COUNT = 99
 
@@ -33,7 +33,7 @@ fun DetectedTransactionsBadgeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val description = if (count > 0) {
         pluralStringResource(R.plurals.detected_transactions_pending_description, count, count)
     } else {

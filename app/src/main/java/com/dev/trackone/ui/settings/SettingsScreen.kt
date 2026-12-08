@@ -2,7 +2,7 @@ package com.dev.trackone.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,37 +11,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,17 +44,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dev.trackone.core.ui.theme.Dimens
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.LetterAvatar
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.SoftBackdrop
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftDashedDivider
+import com.dev.trackone.core.ui.soft.SoftDetailRow
+import com.dev.trackone.core.ui.soft.SoftSectionLabel
+import com.dev.trackone.core.ui.soft.SoftTextField
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.softSwitchColors
 import com.dev.trackone.ui.cloud.CloudAuthState
 import com.dev.trackone.ui.cloud.CloudAuthViewModel
 import kotlinx.coroutines.launch
@@ -72,13 +81,13 @@ import kotlinx.coroutines.launch
  * scrolling middle, and the one destructive action pinned to the bottom where
  * it can't be hit by accident on the way to a switch.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     cloudViewModel: CloudAuthViewModel = hiltViewModel(),
 ) {
+    val p = SoftTheme.palette
     val isAppLockEnabled by viewModel.isAppLockEnabled.collectAsStateWithLifecycle()
     val cloudState by cloudViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -86,41 +95,23 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val email = (cloudState as? CloudAuthState.SignedIn)?.email
+    val versionName = remember(context) {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"
+        } catch (e: Exception) {
+            "Unknown"
+        }
+    }
 
     BackHandler { onNavigateBack() }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-        ) {
-            AccountHeader(
-                email = (cloudState as? CloudAuthState.SignedIn)?.email,
-                modifier = Modifier.padding(
-                    start = Dimens.SpacingMd,
-                    end = Dimens.ScreenPadding,
-                    top = Dimens.SpacingSm,
-                    bottom = Dimens.SpacingSm,
-                ),
+    SoftBackdrop {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SoftTopBar(
+                title = "Settings",
+                subtitle = "Account & security",
+                onBack = onNavigateBack,
             )
 
             // Only the middle band scrolls, so the account stays visible at the
@@ -129,11 +120,12 @@ fun SettingsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.ScreenPadding),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
-                Spacer(modifier = Modifier.height(Dimens.SpacingXl))
+                AccountCard(email = email)
 
-                SectionLabel("Security")
+                Spacer(modifier = Modifier.height(24.dp))
+                SoftSectionLabel("Security", modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
 
                 AppLockCard(
                     enabled = isAppLockEnabled,
@@ -158,17 +150,45 @@ fun SettingsScreen(
                     },
                 )
 
-                Spacer(modifier = Modifier.height(Dimens.SpacingXl))
+                Spacer(modifier = Modifier.height(24.dp))
+                SoftSectionLabel("About", modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+
+                SoftCard(modifier = Modifier.fillMaxWidth()) {
+                    SoftDetailRow(Icons.Rounded.Info, p.forest, "Version", versionName)
+                    SoftDashedDivider(modifier = Modifier.padding(vertical = 14.dp))
+                    SoftDetailRow(
+                        icon = if (email != null) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
+                        tint = if (email != null) p.forest else p.textSecondary,
+                        label = "Cloud sync",
+                        value = if (email != null) "On" else "Off",
+                        valueColor = if (email != null) p.positive else p.textSecondary,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            SignOutButton(
-                enabled = cloudState is CloudAuthState.SignedIn,
+            PrimaryPillButton(
+                text = "Sign out",
+                icon = Icons.AutoMirrored.Rounded.Logout,
                 onClick = { showSignOutDialog = true },
+                enabled = cloudState is CloudAuthState.SignedIn,
+                containerColor = p.negativeSoft,
+                contentColor = p.negative,
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = Dimens.SpacingXl),
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 88.dp),
+        )
     }
 
     if (showPinSetupDialog) {
@@ -184,6 +204,7 @@ fun SettingsScreen(
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
+            icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = p.negative) },
             title = { Text("Sign out?") },
             text = {
                 Text(
@@ -195,161 +216,99 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     cloudViewModel.signOut()
                     showSignOutDialog = false
-                }) { Text("Sign out") }
+                }) { Text("Sign out", color = p.negative) }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel", color = p.forest) }
             },
         )
     }
 }
 
-// ── Account header ────────────────────────────────────────────────────────────
+// ── Account ───────────────────────────────────────────────────────────────────
 
 /**
- * Who you're signed in as: the default profile mark at full size on the left,
- * the account beside it. Deliberately not a card — this is the identity of the
- * screen, not one of its settings, so it sits straight on the background and
- * leaves the surfaces to things you can actually change.
- *
- * No display name exists on the account, so the address itself is the headline.
+ * Who you're signed in as. No display name exists on the account, so the
+ * address itself is the headline and its first letter the avatar.
  */
 @Composable
-private fun AccountHeader(email: String?, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+private fun AccountCard(email: String?) {
+    val p = SoftTheme.palette
+    SoftCard(
+        modifier = Modifier.fillMaxWidth(),
+        brush = Brush.linearGradient(listOf(p.mintSoft, p.card)),
     ) {
-        Icon(
-            imageVector = Icons.Default.AccountCircle,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(84.dp),
-        )
-
-        Spacer(modifier = Modifier.width(Dimens.SpacingLg))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = email ?: "Not signed in",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LetterAvatar(
+                name = email ?: "?",
+                size = 64.dp,
+                shape = CircleShape,
+                tint = p.onForest,
+                background = p.forest,
             )
-            Spacer(modifier = Modifier.height(Dimens.SpacingXxs))
-            Text(
-                text = if (email != null) {
-                    "Synced to your TrackOne cloud account"
-                } else {
-                    "Sign in to sync across devices"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = email ?: "Not signed in",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (email != null) {
+                        "Synced to your TrackOne cloud account"
+                    } else {
+                        "Sign in to sync across devices"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                ToneChip(
+                    text = if (email != null) "Signed in" else "Offline",
+                    icon = if (email != null) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
+                    tone = if (email != null) ChipTone.Positive else ChipTone.Neutral,
+                )
+            }
         }
     }
 }
 
-// ── Middle band ───────────────────────────────────────────────────────────────
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = Dimens.SpacingXs, bottom = Dimens.SpacingMd),
-    )
-}
+// ── Security ──────────────────────────────────────────────────────────────────
 
 @Composable
 private fun AppLockCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = Dimens.ElevationTonal,
-        shadowElevation = Dimens.ElevationListItem,
-    ) {
-        Row(
-            modifier = Modifier.padding(Dimens.CardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Fingerprint,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(Dimens.IconSizeMd),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(Dimens.SpacingLg))
-
+    val p = SoftTheme.palette
+    SoftCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                icon = Icons.Rounded.Fingerprint,
+                tint = p.forest,
+                background = p.mintSoft,
+                size = 48.dp,
+                iconSize = 24.dp,
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "App Lock",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.textPrimary,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Require fingerprint or PIN to open TrackOne",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = p.textSecondary,
                 )
             }
-
-            Spacer(modifier = Modifier.width(Dimens.SpacingSm))
-
-            Switch(checked = enabled, onCheckedChange = onToggle)
-        }
-    }
-}
-
-// ── Sign out ──────────────────────────────────────────────────────────────────
-
-@Composable
-private fun SignOutButton(
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.errorContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Dimens.SpacingXxl, vertical = Dimens.SpacingLg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Logout,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(Dimens.IconSizeSm),
-            )
-            Spacer(modifier = Modifier.width(Dimens.SpacingMd))
-            Text(
-                text = "Sign out",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error,
-            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(checked = enabled, onCheckedChange = onToggle, colors = softSwitchColors())
         }
     }
 }
@@ -361,16 +320,34 @@ fun PinSetupDialog(
     onDismiss: () -> Unit,
     onPinSet: (String) -> Unit,
 ) {
+    val p = SoftTheme.palette
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var isConfirming by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun next() {
+        if (!isConfirming) {
+            if (pin.length == 4) {
+                isConfirming = true
+            } else {
+                error = "PIN must be 4 digits"
+            }
+        } else {
+            if (confirmPin == pin) {
+                onPinSet(pin)
+            } else {
+                error = "PINs do not match"
+                confirmPin = ""
+            }
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            shape = RoundedCornerShape(32.dp),
+            color = p.card,
+            border = BorderStroke(1.dp, p.cardBorder),
         ) {
             Column(
                 modifier = Modifier
@@ -378,29 +355,29 @@ fun PinSetupDialog(
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                IconTile(
+                    icon = Icons.Rounded.Lock,
+                    tint = p.forest,
+                    background = p.mintSoft,
+                    size = 64.dp,
+                    iconSize = 30.dp,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = if (isConfirming) "Confirm PIN" else "Set a PIN",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = p.textPrimary,
                 )
-
                 Text(
-                    text = "Used as a fallback if Fingerprint fails",
+                    text = "Used as a fallback if fingerprint fails",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+                    color = p.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
                 )
 
-                OutlinedTextField(
+                SoftTextField(
                     value = if (isConfirming) confirmPin else pin,
                     onValueChange = {
                         if (it.length <= 4 && it.all { char -> char.isDigit() }) {
@@ -408,53 +385,34 @@ fun PinSetupDialog(
                             error = null
                         }
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    placeholder = "4-digit PIN",
+                    leadingIcon = Icons.Rounded.Password,
+                    keyboardType = KeyboardType.NumberPassword,
+                    capitalization = KeyboardCapitalization.None,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { next() }),
                     visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    label = { Text("4-digit PIN") },
-                    isError = error != null,
-                    supportingText = { error?.let { Text(it) } },
+                    error = error,
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    ) {
-                        Text("Cancel")
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge, color = p.forest)
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            if (!isConfirming) {
-                                if (pin.length == 4) {
-                                    isConfirming = true
-                                } else {
-                                    error = "PIN must be 4 digits"
-                                }
-                            } else {
-                                if (confirmPin == pin) {
-                                    onPinSet(pin)
-                                } else {
-                                    error = "PINs do not match"
-                                    confirmPin = ""
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    ) {
-                        Text(if (isConfirming) "Save" else "Next")
-                    }
+                    PrimaryPillButton(
+                        text = if (isConfirming) "Save" else "Next",
+                        onClick = { next() },
+                        height = 48.dp,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }

@@ -34,14 +34,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.CurrencyUtils
 import com.dev.trackone.feature.expense.R
-import com.dev.trackone.feature.expense.presentation.components.ChipTone
-import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.SoftTheme
 import com.dev.trackone.feature.expense.sms.domain.model.DetectedTransaction
 import com.dev.trackone.feature.expense.sms.domain.model.TransactionType
 import java.math.BigDecimal
@@ -59,7 +59,7 @@ fun DetectedTransactionsScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        ExpenseTopBar(
+        SoftTopBar(
             title = stringResource(R.string.detected_transactions_title),
             subtitle = if (items.isNotEmpty()) {
                 pluralStringResource(R.plurals.detected_transactions_waiting, items.size, items.size)
@@ -70,12 +70,12 @@ fun DetectedTransactionsScreen(
         )
 
         if (items.isEmpty()) {
-            ExpenseCard(
+            SoftCard(
                 modifier = Modifier
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .fillMaxWidth(),
             ) {
-                ExpenseEmptyState(
+                SoftEmptyState(
                     icon = Icons.Outlined.NotificationsNone,
                     title = stringResource(R.string.detected_transactions_empty_title),
                     subtitle = stringResource(R.string.detected_transactions_empty_subtitle),
@@ -93,7 +93,7 @@ fun DetectedTransactionsScreen(
                     Text(
                         text = stringResource(R.string.detected_transactions_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ExpenseTheme.palette.textSecondary,
+                        color = SoftTheme.palette.textSecondary,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                     )
                 }
@@ -117,7 +117,7 @@ private fun DetectedTransactionRow(
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val context = LocalContext.current
     val isCredit = item.type == TransactionType.CREDIT
     val formattedAmount = CurrencyUtils.formatAmount(BigDecimal.valueOf(item.amountPaise, 2).toDouble())
@@ -134,7 +134,7 @@ private fun DetectedTransactionRow(
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
     )
 
-    ExpenseCard(
+    SoftCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
         contentPadding = PaddingValues(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),

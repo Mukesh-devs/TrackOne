@@ -1,7 +1,6 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,27 +34,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.DateUtils
 import com.dev.trackone.core.ui.component.TrackOneDeleteDialog
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
-import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
-import com.dev.trackone.feature.expense.presentation.components.ChipTone
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.PrimaryPillButton
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.components.signedMoney
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SoftDashedDivider
+import com.dev.trackone.core.ui.soft.SoftDetailRow
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.signedMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 
 @Composable
 fun ExpenseDetailScreen(
@@ -65,13 +61,13 @@ fun ExpenseDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     var showDeleteDialog by remember { mutableStateOf(false) }
     val accent = categoryColor(item.category)
     val isIncome = item.isIncome
 
     Column(modifier = modifier.fillMaxSize()) {
-        ExpenseTopBar(
+        SoftTopBar(
             title = "Transaction",
             subtitle = if (isIncome) "Income" else "Expense",
             onBack = onBack,
@@ -85,7 +81,7 @@ fun ExpenseDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Hero
-            ExpenseCard(
+            SoftCard(
                 modifier = Modifier.fillMaxWidth(),
                 brush = Brush.verticalGradient(
                     listOf(if (isIncome) p.mintSoft else p.peachSoft, p.card),
@@ -137,35 +133,35 @@ fun ExpenseDetailScreen(
             }
 
             // Details
-            ExpenseCard(modifier = Modifier.fillMaxWidth()) {
+            SoftCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Details",
                     style = MaterialTheme.typography.titleMedium,
                     color = p.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                DetailRow(
+                SoftDetailRow(
                     icon = Icons.Rounded.CalendarMonth,
                     tint = p.forest,
                     label = "Date & time",
                     value = DateUtils.formatDate(item.date, "dd MMM yyyy, h:mm a"),
                 )
-                DetailDivider()
-                DetailRow(
+                SoftDashedDivider(modifier = Modifier.padding(vertical = 14.dp))
+                SoftDetailRow(
                     icon = categoryIcon(item.category),
                     tint = accent,
                     label = "Category",
                     value = item.category.displayName,
                 )
-                DetailDivider()
-                DetailRow(
+                SoftDashedDivider(modifier = Modifier.padding(vertical = 14.dp))
+                SoftDetailRow(
                     icon = paymentModeIcon(item.paymentMode),
                     tint = paymentModeColor(item.paymentMode),
                     label = "Payment mode",
                     value = item.paymentMode.displayName,
                 )
                 if (!item.notes.isNullOrBlank()) {
-                    DetailDivider()
+                    SoftDashedDivider(modifier = Modifier.padding(vertical = 14.dp))
                     Row(verticalAlignment = Alignment.Top) {
                         IconTile(
                             icon = Icons.AutoMirrored.Rounded.Notes,
@@ -226,59 +222,6 @@ fun ExpenseDetailScreen(
                 onDelete()
             },
             onDismiss = { showDeleteDialog = false },
-        )
-    }
-}
-
-@Composable
-private fun DetailRow(icon: ImageVector, tint: Color, label: String, value: String) {
-    val p = ExpenseTheme.palette
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconTile(
-            icon = icon,
-            tint = tint,
-            background = tint.copy(alpha = if (p.isDark) 0.22f else 0.14f),
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = p.textSecondary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            color = p.textPrimary,
-            textAlign = TextAlign.End,
-        )
-    }
-}
-
-@Composable
-private fun DetailDivider() {
-    DashedDivider(
-        color = ExpenseTheme.palette.textTertiary.copy(alpha = 0.35f),
-        modifier = Modifier.padding(vertical = 14.dp),
-    )
-}
-
-@Composable
-fun DashedDivider(
-    modifier: Modifier = Modifier,
-    color: Color = Color.Gray,
-    thickness: Dp = 1.dp,
-    dashLength: Dp = 6.dp,
-) {
-    Canvas(modifier = modifier.fillMaxWidth().height(thickness)) {
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2),
-            end = Offset(size.width, size.height / 2),
-            strokeWidth = thickness.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength.toPx(), dashLength.toPx()), 0f),
         )
     }
 }

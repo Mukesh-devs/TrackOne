@@ -35,21 +35,21 @@ import com.dev.trackone.feature.expense.domain.model.ExpenseCategory
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
-import com.dev.trackone.feature.expense.presentation.components.BarDatum
-import com.dev.trackone.feature.expense.presentation.components.ChipTone
-import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
-import com.dev.trackone.feature.expense.presentation.components.ComparisonBar
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.SectionHeader
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.components.TrendBarChart
-import com.dev.trackone.feature.expense.presentation.components.formatMoney
-import com.dev.trackone.feature.expense.presentation.components.signedMoney
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.BarDatum
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.ComparisonBar
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SectionHeader
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.TrendBarChart
+import com.dev.trackone.core.ui.soft.formatMoney
+import com.dev.trackone.core.ui.soft.signedMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 import com.dev.trackone.feature.expense.sms.presentation.detected.DetectedTransactionsBadgeButton
 import java.text.DateFormatSymbols
 import java.util.Calendar
@@ -74,7 +74,7 @@ fun ExpenseHomeScreen(
     onStatsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val recent = remember(uiState.items) {
         uiState.items.sortedByDescending { it.date }.take(5)
     }
@@ -93,7 +93,7 @@ fun ExpenseHomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                ExpenseTopBar(
+                SoftTopBar(
                     title = "Expense Tracker",
                     subtitle = greeting(),
                     leading = {
@@ -157,8 +157,8 @@ fun ExpenseHomeScreen(
 
             item {
                 if (recent.isEmpty()) {
-                    ExpenseCard(modifier = Gutter.fillMaxWidth()) {
-                        ExpenseEmptyState(
+                    SoftCard(modifier = Gutter.fillMaxWidth()) {
+                        SoftEmptyState(
                             icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                             title = "No transactions yet",
                             subtitle = "Nothing recorded for $dateLabel. Tap + to add one.",
@@ -189,10 +189,10 @@ private fun SpentHeroCard(
     onStatsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val scale = maxOf(totalSpent, totalIncome).takeIf { it > 0 } ?: 1.0
 
-    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+    SoftCard(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(
                 icon = Icons.Rounded.Payments,
@@ -303,14 +303,14 @@ private fun TrendCard(
     bars: List<BarDatum>,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val (title, subtitle) = when (period) {
         TimePeriod.DAY -> "Top Categories" to "Where the day's money went"
         TimePeriod.MONTH -> "Spending Trend" to "Spent per week of the month"
         TimePeriod.YEAR -> "Spending Trend" to "Spent per month"
     }
 
-    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+    SoftCard(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(
                 icon = Icons.Rounded.BarChart,

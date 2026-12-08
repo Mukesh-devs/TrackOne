@@ -66,18 +66,18 @@ import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.SpendingFilter
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.SegmentedTabs
-import com.dev.trackone.feature.expense.presentation.components.StatTile
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.components.formatMoney
-import com.dev.trackone.feature.expense.presentation.components.signedMoney
-import com.dev.trackone.feature.expense.presentation.components.softShadow
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SegmentedTabs
+import com.dev.trackone.core.ui.soft.StatTile
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.formatMoney
+import com.dev.trackone.core.ui.soft.signedMoney
+import com.dev.trackone.core.ui.soft.softShadow
+import com.dev.trackone.core.ui.soft.SoftTheme
 import kotlin.math.roundToInt
 
 private val Gutter = Modifier.padding(horizontal = 20.dp)
@@ -116,7 +116,7 @@ fun ExpenseStatsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
@@ -151,7 +151,7 @@ fun ExpenseStatsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            ExpenseTopBar(
+            SoftTopBar(
                 title = "Statistics",
                 subtitle = "Analytics overview",
                 actions = {
@@ -190,7 +190,7 @@ fun ExpenseStatsScreen(
         }
 
         item {
-            ExpenseCard(
+            SoftCard(
                 modifier = Gutter.fillMaxWidth(),
                 contentPadding = PaddingValues(12.dp),
             ) {
@@ -243,8 +243,8 @@ fun ExpenseStatsScreen(
 
         item {
             if (byCategory.isEmpty()) {
-                ExpenseCard(modifier = Gutter.fillMaxWidth()) {
-                    ExpenseEmptyState(
+                SoftCard(modifier = Gutter.fillMaxWidth()) {
+                    SoftEmptyState(
                         icon = Icons.Rounded.PieChart,
                         title = "No spending in this period",
                         subtitle = "Add an expense to see where your money goes.",
@@ -281,10 +281,10 @@ private fun SpendingBreakdownCard(
     onSliceClick: (SpendingFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     var breakdown by rememberSaveable { mutableStateOf(Breakdown.CATEGORY) }
 
-    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+    SoftCard(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(
                 icon = Icons.Rounded.DonutLarge,
@@ -361,7 +361,7 @@ private fun SpendingBreakdownCard(
 
 @Composable
 private fun RankedSliceRow(rank: Int, slice: Slice, onClick: () -> Unit) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
@@ -430,7 +430,7 @@ private fun RankedSliceRow(rank: Int, slice: Slice, onClick: () -> Unit) {
  */
 @Composable
 private fun DonutChart(slices: List<Slice>, modifier: Modifier = Modifier) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val sweep = remember(slices) { Animatable(0f) }
     LaunchedEffect(slices) { sweep.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
 

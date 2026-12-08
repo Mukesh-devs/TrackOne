@@ -1,9 +1,7 @@
 package com.dev.trackone.ui.onboarding
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,35 +11,48 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.SoftBackdrop
+import com.dev.trackone.core.ui.soft.SoftTheme
 import kotlinx.coroutines.launch
 
-// Matches the app primary (sky blue) so onboarding and the app agree.
-private val SkyBlue = Color(0xFF0288D1)
+/** Lavender accent for the Credential Manager, matching the home screen. */
+private val CredentialAccent = Color(0xFF9D86CC)
 
 @Composable
 fun OnboardingScreen(
-    onComplete: () -> Unit
+    onComplete: () -> Unit,
 ) {
+    val p = SoftTheme.palette
+    val warm = MaterialTheme.colorScheme.tertiary
     val pagerState = rememberPagerState(pageCount = { 3 })
     val coroutineScope = rememberCoroutineScope()
 
@@ -49,139 +60,163 @@ fun OnboardingScreen(
         OnboardingPage(
             title = "Track Expiries",
             description = "Never miss an expiration date again. Keep track of your food, documents, and subscriptions.",
-            color = Color(0xFF188038)
+            icon = Icons.Rounded.HourglassTop,
+            accent = warm,
+            wash = p.peachSoft,
         ),
         OnboardingPage(
             title = "Manage Expenses",
             description = "Stay on top of your budget. Log your daily expenses and view intuitive analytics.",
-            color = Color(0xFFF9AB00)
+            icon = Icons.Rounded.AccountBalanceWallet,
+            accent = p.forest,
+            wash = p.mintSoft,
         ),
         OnboardingPage(
             title = "Secure Credentials",
             description = "Store your passwords securely in one place and access them whenever you need.",
-            color = Color(0xFF0288D1)
-        )
+            icon = Icons.Rounded.VpnKey,
+            accent = CredentialAccent,
+            wash = CredentialAccent.copy(alpha = if (p.isDark) 0.22f else 0.16f),
+        ),
     )
+    val isLast = pagerState.currentPage == pages.size - 1
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Skip Button
-        Row(
+    SoftBackdrop {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 48.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.End
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            TextButton(onClick = onComplete) {
-                Text(
-                    text = "Skip",
-                    color = SkyBlue,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-
-        // Pager
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) { pageIndex ->
-            OnboardingPageContent(page = pages[pageIndex])
-        }
-
-        // Bottom Section
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Pager Indicator
+            // Skip
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.End,
             ) {
-                repeat(pages.size) { iteration ->
-                    val isSelected = pagerState.currentPage == iteration
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (isSelected) SkyBlue else Color.LightGray)
-                            .size(if (isSelected) 10.dp else 8.dp)
+                TextButton(onClick = onComplete) {
+                    Text(
+                        text = "Skip",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = p.forest,
                     )
                 }
             }
 
-            // Next / Get Started Button
-            Button(
-                onClick = {
-                    if (pagerState.currentPage == pages.size - 1) {
-                        onComplete()
-                    } else {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                        }
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = SkyBlue),
-                shape = RoundedCornerShape(12.dp)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { pageIndex ->
+                OnboardingPageContent(page = pages[pageIndex])
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (pagerState.currentPage == pages.size - 1) "Get Started" else "Next",
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.Bold
+                PageIndicator(count = pages.size, current = pagerState.currentPage)
+
+                PrimaryPillButton(
+                    text = if (isLast) "Get started" else "Next",
+                    icon = if (isLast) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
+                    onClick = {
+                        if (isLast) {
+                            onComplete()
+                        } else {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        }
+                    },
                 )
             }
         }
     }
 }
 
+/** Selected page is a stretched forest pill; the rest are small dots. */
+@Composable
+private fun PageIndicator(count: Int, current: Int) {
+    val p = SoftTheme.palette
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { index ->
+            val selected = index == current
+            val width by animateDpAsState(if (selected) 28.dp else 10.dp, label = "indicator_width")
+            val color by animateColorAsState(
+                if (selected) p.forest else p.textTertiary.copy(alpha = 0.4f),
+                label = "indicator_color",
+            )
+            Box(
+                modifier = Modifier
+                    .height(10.dp)
+                    .width(width)
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
+
 @Composable
 private fun OnboardingPageContent(page: OnboardingPage) {
+    val p = SoftTheme.palette
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
-        // Placeholder for an illustration
+        // Layered rings around the module's icon.
         Box(
             modifier = Modifier
-                .size(240.dp)
-                .background(color = page.color.copy(alpha = 0.1f), shape = CircleShape),
-            contentAlignment = Alignment.Center
+                .size(250.dp)
+                .clip(CircleShape)
+                .background(page.wash),
+            contentAlignment = Alignment.Center,
         ) {
-            // You can replace this with an actual image/illustration later
             Box(
                 modifier = Modifier
-                    .size(120.dp)
-                    .background(color = page.color, shape = CircleShape)
-            )
+                    .size(180.dp)
+                    .clip(CircleShape)
+                    .background(p.tile.copy(alpha = if (p.isDark) 0.18f else 0.65f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconTile(
+                    icon = page.icon,
+                    tint = if (p.isDark) p.backgroundBottom else Color.White,
+                    background = page.accent,
+                    size = 112.dp,
+                    iconSize = 52.dp,
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(44.dp))
 
         Text(
             text = page.title,
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = p.textPrimary,
+            textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = page.description,
             style = MaterialTheme.typography.bodyLarge,
-            color = Color.DarkGray,
-            textAlign = TextAlign.Center
+            color = p.textSecondary,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -189,5 +224,7 @@ private fun OnboardingPageContent(page: OnboardingPage) {
 private data class OnboardingPage(
     val title: String,
     val description: String,
-    val color: Color
+    val icon: ImageVector,
+    val accent: Color,
+    val wash: Color,
 )
