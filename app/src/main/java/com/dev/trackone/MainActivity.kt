@@ -6,10 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dev.trackone.core.ui.soft.SoftTheme
 import com.dev.trackone.core.ui.theme.TrackOneTheme
 import com.dev.trackone.feature.expense.sms.SmsDetectionStartup
 import com.dev.trackone.ui.MainViewModel
@@ -74,9 +77,22 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // dynamicColor = false so our sky-blue palette applies on every device
+            // dynamicColor = false so our own palette applies on every device
             // (Android 12+ would otherwise override it with wallpaper colors).
+            // SoftTheme then gives every screen the shared mint/forest look and
+            // the Plus Jakarta Sans type; it follows the light/dark mode that
+            // TrackOneTheme resolved.
             TrackOneTheme(themeMode = themeMode, dynamicColor = false) {
+              SoftTheme {
+                // Status-bar icons follow the app's mode, not the system's, so
+                // they stay readable when the two differ.
+                val isDark = SoftTheme.palette.isDark
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !isDark
+                        isAppearanceLightNavigationBars = !isDark
+                    }
+                }
                 userPreferences?.let { prefs ->
                     if (!prefs.hasSeenOnboarding) {
                         OnboardingScreen(
@@ -99,6 +115,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+              }
             }
         }
     }
