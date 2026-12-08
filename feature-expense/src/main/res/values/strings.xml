@@ -24,6 +24,11 @@
     <string name="detected_transactions_back">Back</string>
     <string name="detected_transactions_empty_title">No new bank transactions</string>
     <string name="detected_transactions_empty_subtitle">Bank alerts detected on this phone appear here for you to accept or decline.</string>
+    <plurals name="detected_transactions_waiting">
+        <item quantity="one">%d waiting for review</item>
+        <item quantity="other">%d waiting for review</item>
+    </plurals>
+    <string name="detected_transactions_hint">Accept to add a transaction to your records, or decline to discard it.</string>
     <string name="detected_transaction_credit">Credit</string>
     <string name="detected_transaction_debit">Debit</string>
     <string name="detected_transaction_credit_amount">+%1$s</string>

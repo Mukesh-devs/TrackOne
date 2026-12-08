@@ -1,7 +1,8 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,15 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,12 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.dev.trackone.feature.expense.presentation.TimePeriod
+import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
+import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.TimeZone
@@ -136,34 +137,34 @@ private fun MonthPickerDialog(currentDate: Long, onPick: (Long) -> Unit, onDismi
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { year-- }) {
-                Icon(
-                    imageVector = Icons.Default.ChevronLeft,
-                    contentDescription = "Previous year",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            CircleIconButton(
+                icon = Icons.Rounded.ChevronLeft,
+                contentDescription = "Previous year",
+                onClick = { year-- },
+                size = 42.dp,
+                elevated = false,
+            )
             Text(
                 text = "$year",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = ExpenseTheme.palette.textPrimary,
             )
-            IconButton(onClick = { year++ }) {
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "Next year",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            CircleIconButton(
+                icon = Icons.Rounded.ChevronRight,
+                contentDescription = "Next year",
+                onClick = { year++ },
+                size = 42.dp,
+                elevated = false,
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         monthNames.chunked(MONTH_GRID_COLUMNS).forEachIndexed { rowIndex, row ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 row.forEachIndexed { colIndex, name ->
                     val month = rowIndex * MONTH_GRID_COLUMNS + colIndex
@@ -229,22 +230,29 @@ private fun PickerScaffold(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val p = ExpenseTheme.palette
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.padding(20.dp)) {
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = p.card,
+            border = BorderStroke(1.dp, p.cardBorder),
+        ) {
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = p.textPrimary,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 content()
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel", style = MaterialTheme.typography.labelLarge, color = p.forest)
+                    }
                 }
             }
         }
@@ -258,29 +266,23 @@ private fun PickerCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val p = ExpenseTheme.palette
     Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        },
+        onClick = onClick,
+        modifier = modifier.height(46.dp),
+        shape = CircleShape,
+        color = if (isSelected) p.forest else p.tile,
+        border = if (isSelected) null else BorderStroke(1.dp, p.cardBorder),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) p.onForest else p.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
