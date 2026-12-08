@@ -31,13 +31,13 @@ import com.dev.trackone.core.common.util.DateUtils
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.SegmentedTabs
-import com.dev.trackone.feature.expense.presentation.components.StatTile
-import com.dev.trackone.feature.expense.presentation.components.formatMoney
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.SegmentedTabs
+import com.dev.trackone.core.ui.soft.StatTile
+import com.dev.trackone.core.ui.soft.formatMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 import java.util.Calendar
 
 private val Gutter = Modifier.padding(horizontal = 20.dp)
@@ -63,7 +63,7 @@ fun ExpenseTransactionsScreen(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     var filter by rememberSaveable { mutableStateOf(LedgerFilter.ALL) }
 
     val visible = remember(uiState.items, filter) {
@@ -97,7 +97,7 @@ fun ExpenseTransactionsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                ExpenseTopBar(
+                SoftTopBar(
                     title = "Transactions",
                     subtitle = if (uiState.items.size == 1) "1 entry" else "${uiState.items.size} entries",
                     onBack = onBack,
@@ -154,8 +154,8 @@ fun ExpenseTransactionsScreen(
 
             if (grouped.isEmpty()) {
                 item {
-                    ExpenseCard(modifier = Gutter.fillMaxWidth()) {
-                        ExpenseEmptyState(
+                    SoftCard(modifier = Gutter.fillMaxWidth()) {
+                        SoftEmptyState(
                             icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                             title = "No transactions",
                             subtitle = when (filter) {

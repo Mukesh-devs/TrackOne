@@ -1,4 +1,4 @@
-package com.dev.trackone.feature.expense.presentation.components
+package com.dev.trackone.core.ui.soft
 
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
@@ -13,6 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -78,7 +80,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dev.trackone.core.common.util.CurrencyUtils
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
 import java.util.Locale
 import kotlin.math.abs
 
@@ -91,11 +92,11 @@ import kotlin.math.abs
  * frosted cards on top have something to sit on.
  */
 @Composable
-fun ExpenseBackdrop(
+fun SoftBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -132,7 +133,7 @@ fun ExpenseBackdrop(
  */
 @Composable
 fun Modifier.softShadow(shape: Shape, elevation: Dp = 16.dp): Modifier {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     if (p.isDark) return this
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         shadow(
@@ -149,16 +150,16 @@ fun Modifier.softShadow(shape: Shape, elevation: Dp = 16.dp): Modifier {
 
 /** The frosted outer card every section sits in. */
 @Composable
-fun ExpenseCard(
+fun SoftCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
-    color: Color = ExpenseTheme.palette.card,
+    color: Color = SoftTheme.palette.card,
     brush: Brush? = null,
     contentPadding: PaddingValues = PaddingValues(20.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val base = modifier
         .softShadow(shape)
         .clip(shape)
@@ -183,12 +184,12 @@ fun CircleIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 46.dp,
     iconSize: Dp = 22.dp,
-    containerColor: Color = ExpenseTheme.palette.tile,
-    contentColor: Color = ExpenseTheme.palette.textPrimary,
+    containerColor: Color = SoftTheme.palette.tile,
+    contentColor: Color = SoftTheme.palette.textPrimary,
     elevated: Boolean = true,
     badge: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Box(modifier = modifier) {
         Surface(
             onClick = onClick,
@@ -223,7 +224,7 @@ fun CircleIconButton(
  * a tab root: a large left-aligned title and trailing actions.
  */
 @Composable
-fun ExpenseTopBar(
+fun SoftTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -231,7 +232,7 @@ fun ExpenseTopBar(
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     if (onBack != null) {
         Box(
             modifier = modifier
@@ -326,8 +327,9 @@ fun PrimaryPillButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     loading: Boolean = false,
-    containerColor: Color = ExpenseTheme.palette.forest,
-    contentColor: Color = ExpenseTheme.palette.onForest,
+    containerColor: Color = SoftTheme.palette.forest,
+    contentColor: Color = SoftTheme.palette.onForest,
+    height: Dp = 56.dp,
 ) {
     Surface(
         onClick = onClick,
@@ -336,7 +338,7 @@ fun PrimaryPillButton(
         color = if (enabled) containerColor else containerColor.copy(alpha = 0.5f),
         contentColor = contentColor,
         modifier = modifier
-            .height(56.dp)
+            .height(height)
             .softShadow(CircleShape, 12.dp),
     ) {
         Row(
@@ -357,7 +359,7 @@ fun PrimaryPillButton(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (height < 52.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                 color = contentColor,
             )
         }
@@ -368,7 +370,11 @@ fun PrimaryPillButton(
 // Selection controls
 // ============================================================================
 
-/** A row of pills; the selected one turns solid forest green. */
+/**
+ * A row of pills; the selected one turns solid forest green. With
+ * [fillWidth] off the pills keep their natural width and the row scrolls
+ * sideways — for an open-ended list such as user-made categories.
+ */
 @Composable
 fun <T> PillTabs(
     options: List<T>,
@@ -377,10 +383,15 @@ fun <T> PillTabs(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Row(
-        modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
+        modifier = modifier
+            .then(
+                if (fillWidth) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            )
+            .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { option ->
@@ -422,11 +433,11 @@ fun <T> SegmentedTabs(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 46.dp,
-    thumbColor: Color = ExpenseTheme.palette.tile,
-    selectedTextColor: Color = ExpenseTheme.palette.textPrimary,
-    trackColor: Color = ExpenseTheme.palette.track,
+    thumbColor: Color = SoftTheme.palette.tile,
+    selectedTextColor: Color = SoftTheme.palette.textPrimary,
+    trackColor: Color = SoftTheme.palette.track,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -525,7 +536,7 @@ fun ToneChip(
     icon: ImageVector? = null,
     filled: Boolean = false,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val (bg, fg) = when (tone) {
         ChipTone.Positive ->
             if (filled) (if (p.isDark) p.mint else Color(0xFF4E9E72)) to (if (p.isDark) p.onForest else Color.White)
@@ -565,7 +576,7 @@ fun SectionHeader(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -604,7 +615,7 @@ fun ComparisonBar(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
         animationSpec = tween(700, easing = FastOutSlowInEasing),
@@ -654,10 +665,10 @@ fun StatTile(
     value: String,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
-    valueColor: Color = ExpenseTheme.palette.textPrimary,
+    valueColor: Color = SoftTheme.palette.textPrimary,
     caption: String? = null,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val shape = RoundedCornerShape(24.dp)
     val brush = if (highlighted) {
         Brush.linearGradient(listOf(p.peachSoft, p.peach.copy(alpha = if (p.isDark) 0.35f else 0.75f)))
@@ -737,13 +748,13 @@ fun AutoSizeText(
 }
 
 @Composable
-fun ExpenseEmptyState(
+fun SoftEmptyState(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -794,7 +805,7 @@ fun TrendBarChart(
     chartHeight: Dp = 150.dp,
     valueLabel: (Double) -> String = ::compactAmount,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val peakIndex = remember(bars) { bars.indices.maxByOrNull { bars[it].value }?.takeIf { bars[it].value > 0 } ?: -1 }
     var selected by remember(bars) { mutableIntStateOf(peakIndex) }
     val maxValue = remember(bars) { bars.maxOfOrNull { it.value }?.takeIf { it > 0 } ?: 1.0 }
@@ -918,7 +929,7 @@ private fun Modifier.bubblePlacement(isFirst: Boolean, isLast: Boolean): Modifie
 // Floating navigation
 // ============================================================================
 
-data class ExpenseNavItem(
+data class SoftNavItem(
     val label: String,
     val icon: ImageVector,
     val route: String,
@@ -928,13 +939,13 @@ data class ExpenseNavItem(
 
 /** The compact white pill floating above the content, as in the reference. */
 @Composable
-fun ExpenseFloatingNav(
-    items: List<ExpenseNavItem>,
+fun SoftFloatingNav(
+    items: List<SoftNavItem>,
     selectedRoute: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Row(
         modifier = modifier
             .navigationBarsPadding()

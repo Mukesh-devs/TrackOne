@@ -40,15 +40,15 @@ import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.DateUtils
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.SpendingFilter
-import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
-import com.dev.trackone.feature.expense.presentation.components.ChipTone
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.components.formatMoney
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.formatMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 import java.util.Calendar
 import kotlin.math.roundToInt
 
@@ -72,7 +72,7 @@ fun ExpenseBreakdownDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val matching = remember(items, filter) { items.filter(filter::matches) }
     val total = remember(matching) { matching.sumOf { it.amount } }
     val grouped = remember(matching) {
@@ -90,7 +90,7 @@ fun ExpenseBreakdownDetailScreen(
     val yesterdayStart = DateUtils.getStartOfDay(cal.timeInMillis)
 
     Column(modifier = modifier.fillMaxSize()) {
-        ExpenseTopBar(
+        SoftTopBar(
             title = filter.label,
             subtitle = periodLabel,
             onBack = onBack,
@@ -118,8 +118,8 @@ fun ExpenseBreakdownDetailScreen(
 
             if (grouped.isEmpty()) {
                 item {
-                    ExpenseCard(modifier = Gutter.fillMaxWidth()) {
-                        ExpenseEmptyState(
+                    SoftCard(modifier = Gutter.fillMaxWidth()) {
+                        SoftEmptyState(
                             icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                             title = "No transactions",
                             subtitle = "Nothing spent on ${filter.label} in $periodLabel.",
@@ -171,14 +171,14 @@ private fun SummaryCard(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val animatedShare by animateFloatAsState(
         targetValue = share.coerceIn(0f, 1f),
         animationSpec = tween(700, easing = FastOutSlowInEasing),
         label = "share_bar",
     )
 
-    ExpenseCard(
+    SoftCard(
         modifier = modifier.fillMaxWidth(),
         brush = Brush.linearGradient(listOf(accent.copy(alpha = if (p.isDark) 0.22f else 0.18f), p.card)),
     ) {

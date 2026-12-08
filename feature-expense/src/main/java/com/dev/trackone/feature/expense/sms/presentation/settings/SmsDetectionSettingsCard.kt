@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,9 +43,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dev.trackone.core.ui.theme.Dimens
 import com.dev.trackone.feature.expense.R
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.softSwitchColors
 
 /**
  * The "Auto-detect bank transactions" switch, off by default.
@@ -60,7 +60,7 @@ fun SmsDetectionSettingsCard(
     viewModel: SmsDetectionSettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val isEnabled by viewModel.isEnabled.collectAsStateWithLifecycle()
     var showDisclosure by rememberSaveable { mutableStateOf(false) }
     // Android will no longer show the prompt: "don't ask again", or blocked as
@@ -88,7 +88,7 @@ fun SmsDetectionSettingsCard(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        ExpenseCard(
+        SoftCard(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
         ) {
@@ -125,13 +125,7 @@ fun SmsDetectionSettingsCard(
                     onCheckedChange = { checked ->
                         if (checked) showDisclosure = true else viewModel.disable()
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = p.onForest,
-                        checkedTrackColor = p.forest,
-                        uncheckedThumbColor = p.textTertiary,
-                        uncheckedTrackColor = p.track,
-                        uncheckedBorderColor = p.track,
-                    ),
+                    colors = softSwitchColors(),
                 )
             }
         }
