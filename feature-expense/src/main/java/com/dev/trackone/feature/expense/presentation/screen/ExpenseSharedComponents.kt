@@ -1,17 +1,27 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,157 +33,118 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import com.dev.trackone.core.common.util.CurrencyUtils
 import com.dev.trackone.core.common.util.DateUtils
-import com.dev.trackone.feature.expense.domain.model.ExpenseCategory
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
-import com.dev.trackone.feature.expense.domain.model.PaymentMode
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.Money
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Flight
+import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
+import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
+import com.dev.trackone.feature.expense.presentation.components.IconTile
+import com.dev.trackone.feature.expense.presentation.components.PillTabs
+import com.dev.trackone.feature.expense.presentation.components.ToneChip
+import com.dev.trackone.feature.expense.presentation.components.signedMoney
+import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
 
 /**
- * Day / Month / Year segmented toggle used in Home and Stats screens.
- */
-@Composable
-fun SharedTimePeriodToggle(
-    selectedPeriod: TimePeriod,
-    onPeriodSelected: (TimePeriod) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            TimePeriod.entries.forEach { period ->
-                val isSelected = period == selectedPeriod
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = { onPeriodSelected(period) }),
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
-                ) {
-                    Text(
-                        text = period.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected)
-                            MaterialTheme.colorScheme.onPrimary
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 10.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Left/Right arrow date navigator showing the current date label.
+ * Day / Month / Year pills over a date stepper, shared by Home, Transactions
+ * and Stats so the period is chosen the same way everywhere.
  *
- * The arrows step one period at a time; tapping the label in the middle opens
- * a picker instead, because stepping to a date a year back is a dozen taps.
+ * The arrows step one period at a time; tapping the date in the middle opens a
+ * picker instead, because stepping to a date a year back is a dozen taps.
  */
 @Composable
-fun SharedDateNavigationRow(
+fun PeriodSelector(
+    selectedPeriod: TimePeriod,
+    onPeriodChange: (TimePeriod) -> Unit,
     dateLabel: String,
-    period: TimePeriod,
     currentDate: Long,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
+    onNavigateDate: (Boolean) -> Unit,
     onPickDate: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val p = ExpenseTheme.palette
     var showPicker by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onPrevious) {
-            Icon(
-                imageVector = Icons.Default.ChevronLeft,
-                contentDescription = "Previous",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillTabs(
+            options = TimePeriod.entries,
+            selected = selectedPeriod,
+            label = { it.label },
+            onSelect = onPeriodChange,
+        )
 
-        Surface(
-            onClick = { showPicker = true },
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            CircleIconButton(
+                icon = Icons.Rounded.ChevronLeft,
+                contentDescription = "Previous",
+                onClick = { onNavigateDate(false) },
+                size = 44.dp,
+                elevated = false,
+            )
+            Surface(
+                onClick = { showPicker = true },
+                shape = CircleShape,
+                color = p.tile,
+                border = BorderStroke(1.dp, p.cardBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .semantics {
+                        contentDescription = "$dateLabel. " + when (selectedPeriod) {
+                            TimePeriod.DAY -> "Choose a day"
+                            TimePeriod.MONTH -> "Choose a month"
+                            TimePeriod.YEAR -> "Choose a year"
+                        }
+                    },
             ) {
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Jump to a date",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = p.forest,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = p.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = p.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-        }
-
-        IconButton(onClick = onNext) {
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
+            CircleIconButton(
+                icon = Icons.Rounded.ChevronRight,
                 contentDescription = "Next",
-                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { onNavigateDate(true) },
+                size = 44.dp,
+                elevated = false,
             )
         }
     }
 
     if (showPicker) {
         PeriodPickerDialog(
-            period = period,
+            period = selectedPeriod,
             currentDate = currentDate,
             onPick = onPickDate,
             onDismiss = { showPicker = false },
@@ -182,111 +153,111 @@ fun SharedDateNavigationRow(
 }
 
 /**
- * List item for transactions matching the new design.
+ * One transaction, styled like the reference's product rows: a tinted icon
+ * tile, title and context on the left, signed amount and payment chip on the
+ * right.
+ *
+ * @param showDate show the day instead of the time — for lists that are not
+ * already grouped by day.
  */
 @Composable
 fun ExpenseListItem(
     item: ExpenseItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showDate: Boolean = false,
 ) {
-    Surface(
+    val p = ExpenseTheme.palette
+    val color = categoryColor(item.category)
+    val shape = RoundedCornerShape(22.dp)
+    val whenText = if (showDate) {
+        DateUtils.formatDate(item.date, "dd MMM")
+    } else {
+        DateUtils.formatDate(item.date, "h:mm a")
+    }
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        color = Color.Transparent
+            .clip(shape)
+            .background(p.tile)
+            .border(1.dp, p.cardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val (catIcon, catColor) = when (item.category) {
-            ExpenseCategory.FOOD -> Icons.Default.Fastfood to Color(0xFFFFB300)
-            ExpenseCategory.TRANSPORTATION -> Icons.Default.DirectionsCar to Color(0xFF1E88E5)
-            ExpenseCategory.HOUSING -> Icons.Default.Home to Color(0xFF43A047)
-            ExpenseCategory.UTILITIES -> Icons.Default.Wifi to Color(0xFF8E24AA)
-            ExpenseCategory.HEALTHCARE -> Icons.Default.LocalHospital to Color(0xFFE53935)
-            ExpenseCategory.SHOPPING -> Icons.Default.ShoppingCart to Color(0xFF00ACC1)
-            ExpenseCategory.ENTERTAINMENT -> Icons.Default.Movie to Color(0xFFE91E63)
-            ExpenseCategory.EDUCATION -> Icons.Default.School to Color(0xFF3949AB)
-            ExpenseCategory.TRAVEL -> Icons.Default.Flight to Color(0xFF00897B)
-            ExpenseCategory.SALARY, ExpenseCategory.FREELANCE -> Icons.Default.Work to Color(0xFF43A047)
-            ExpenseCategory.GIFTS_RECEIVED -> Icons.Default.CardGiftcard to Color(0xFFF4511E)
-            else -> Icons.Default.Receipt to Color.Gray
+        IconTile(
+            icon = categoryIcon(item.category),
+            tint = color,
+            background = color.copy(alpha = if (p.isDark) 0.22f else 0.16f),
+            size = 48.dp,
+            iconSize = 24.dp,
+            shape = RoundedCornerShape(16.dp),
+        )
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = p.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${item.category.displayName} · $whenText",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
-        val payIcon = when (item.paymentMode) {
-            PaymentMode.CREDIT_CARD, PaymentMode.DEBIT_CARD -> Icons.Default.CreditCard
-            PaymentMode.CASH -> Icons.Default.Money
-            else -> Icons.Default.Receipt
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = signedMoney(item.amount, item.isIncome),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (item.isIncome) p.positive else p.textPrimary,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            ToneChip(
+                text = item.paymentMode.displayName,
+                icon = paymentModeIcon(item.paymentMode),
+            )
         }
+    }
+}
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Category Icon in a rounded box
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(catColor.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = catIcon,
-                    contentDescription = item.category.displayName,
-                    tint = catColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            // Title & Time/Category
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                
-                val timeStr = DateUtils.formatDate(item.date, "h:mm a")
-                val catStr = item.category.displayName
-                Text(
-                    text = "$timeStr • $catStr",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            // Direction arrow + Amount + Payment Mode Icon
-            val amountColor = if (item.isIncome) Color(0xFF2E7D32) else Color(0xFFC5221F)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (item.isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                    contentDescription = if (item.isIncome) "Income" else "Expense",
-                    tint = amountColor,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                Text(
-                    text = CurrencyUtils.formatAmount(item.amount),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (item.isIncome) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onBackground
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Icon(
-                    imageVector = payIcon,
-                    contentDescription = item.paymentMode.displayName,
-                    tint = catColor,
-                    modifier = Modifier.size(16.dp)
-                )
+/** A frosted card holding a run of [ExpenseListItem]s. */
+@Composable
+fun TransactionGroupCard(
+    items: List<ExpenseItem>,
+    onItemClick: (ExpenseItem) -> Unit,
+    modifier: Modifier = Modifier,
+    showDate: Boolean = false,
+) {
+    ExpenseCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        contentPadding = PaddingValues(8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEach { item ->
+                ExpenseListItem(item = item, onClick = { onItemClick(item) }, showDate = showDate)
             }
         }
     }
 }
+
+/** "Today, 08 Dec 2026" / "Yesterday, …" / "05 Dec 2026". */
+internal fun dayHeaderLabel(dayStartMillis: Long, todayStart: Long, yesterdayStart: Long): String =
+    when (dayStartMillis) {
+        todayStart -> "Today, ${DateUtils.formatDate(dayStartMillis)}"
+        yesterdayStart -> "Yesterday, ${DateUtils.formatDate(dayStartMillis)}"
+        else -> DateUtils.formatDate(dayStartMillis)
+    }

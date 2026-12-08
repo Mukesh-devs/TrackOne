@@ -3,40 +3,48 @@ package com.dev.trackone.feature.expense.presentation.screen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.DonutLarge
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,23 +57,38 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.dev.trackone.core.common.util.CurrencyUtils
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.SpendingFilter
 import com.dev.trackone.feature.expense.presentation.TimePeriod
+import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
+import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
+import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
+import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
+import com.dev.trackone.feature.expense.presentation.components.IconTile
+import com.dev.trackone.feature.expense.presentation.components.SegmentedTabs
+import com.dev.trackone.feature.expense.presentation.components.StatTile
+import com.dev.trackone.feature.expense.presentation.components.ToneChip
+import com.dev.trackone.feature.expense.presentation.components.formatMoney
+import com.dev.trackone.feature.expense.presentation.components.signedMoney
+import com.dev.trackone.feature.expense.presentation.components.softShadow
+import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import kotlin.math.roundToInt
+
+private val Gutter = Modifier.padding(horizontal = 20.dp)
 
 private data class Slice(
     val label: String,
     val amount: Double,
     val fraction: Float,
+    val count: Int,
     val color: Color,
+    val icon: ImageVector,
     /** What this slice narrows to when tapped. */
     val filter: SpendingFilter,
 )
@@ -93,7 +116,7 @@ fun ExpenseStatsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var showInsights by remember { mutableStateOf(false) }
+    val p = ExpenseTheme.palette
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
@@ -116,120 +139,127 @@ fun ExpenseStatsScreen(
 
     val byCategory = remember(uiState.expenseItems) { categorySlices(uiState.expenseItems) }
     val byPaymentMode = remember(uiState.expenseItems) { paymentModeSlices(uiState.expenseItems) }
-    val totalExpense = uiState.totalExpense
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Statistics",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Surface(
-                onClick = { showInsights = true },
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Insights",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
-        }
-
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                SharedTimePeriodToggle(selectedPeriod = uiState.selectedPeriod, onPeriodSelected = onPeriodChange)
-            }
-            item {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
-                    SharedDateNavigationRow(
-                        dateLabel = dateLabel,
-                        period = uiState.selectedPeriod,
-                        currentDate = uiState.currentDate,
-                        onPrevious = { onNavigateDate(false) },
-                        onNext = { onNavigateDate(true) },
-                        onPickDate = onPickDate,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            item {
-                Surface(
-                    onClick = { csvLauncher.launch("transactions_${dateLabel.replace(" ", "_")}.csv") },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Download CSV", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                    }
-                }
-            }
-
-            item {
-                if (byCategory.isEmpty()) {
-                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(32.dp).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(Icons.Default.PieChart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(48.dp))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text("No spending in this period", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                } else {
-                    SpendingBreakdownCard(
-                        byCategory = byCategory,
-                        byPaymentMode = byPaymentMode,
-                        total = totalExpense,
-                        onSliceClick = onSliceClick,
-                    )
-                }
-            }
-        }
+    val savingsRate = if (uiState.totalIncome > 0) {
+        (uiState.balance / uiState.totalIncome * 100).roundToInt()
+    } else {
+        null
     }
 
-    if (showInsights) {
-        InsightsDialog(uiState = uiState, onDismiss = { showInsights = false })
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            ExpenseTopBar(
+                title = "Statistics",
+                subtitle = "Analytics overview",
+                actions = {
+                    Surface(
+                        onClick = { csvLauncher.launch("transactions_${dateLabel.replace(" ", "_")}.csv") },
+                        shape = CircleShape,
+                        color = p.forest,
+                        contentColor = p.onForest,
+                        modifier = Modifier
+                            .height(46.dp)
+                            .softShadow(CircleShape, 10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Export CSV", style = MaterialTheme.typography.labelLarge, color = p.onForest)
+                        }
+                    }
+                },
+            )
+        }
+
+        item {
+            PeriodSelector(
+                selectedPeriod = uiState.selectedPeriod,
+                onPeriodChange = onPeriodChange,
+                dateLabel = dateLabel,
+                currentDate = uiState.currentDate,
+                onNavigateDate = onNavigateDate,
+                onPickDate = onPickDate,
+                modifier = Gutter,
+            )
+        }
+
+        item {
+            ExpenseCard(
+                modifier = Gutter.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StatTile(
+                        icon = Icons.Rounded.NorthEast,
+                        label = "Spent",
+                        value = formatMoney(uiState.totalExpense),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    StatTile(
+                        icon = Icons.Rounded.SouthWest,
+                        label = "Income",
+                        value = formatMoney(uiState.totalIncome),
+                        valueColor = p.positive,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StatTile(
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        label = "Balance",
+                        value = signedMoney(uiState.balance, isIncome = uiState.balance >= 0),
+                        highlighted = true,
+                        caption = "after expenses",
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    StatTile(
+                        icon = Icons.Rounded.Savings,
+                        label = "Saved",
+                        value = savingsRate?.let { "$it%" } ?: "—",
+                        valueColor = when {
+                            savingsRate == null -> p.textPrimary
+                            savingsRate < 0 -> p.negative
+                            else -> p.textPrimary
+                        },
+                        caption = if (savingsRate != null) "of income kept" else "no income yet",
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+        }
+
+        item {
+            if (byCategory.isEmpty()) {
+                ExpenseCard(modifier = Gutter.fillMaxWidth()) {
+                    ExpenseEmptyState(
+                        icon = Icons.Rounded.PieChart,
+                        title = "No spending in this period",
+                        subtitle = "Add an expense to see where your money goes.",
+                    )
+                }
+            } else {
+                SpendingBreakdownCard(
+                    byCategory = byCategory,
+                    byPaymentMode = byPaymentMode,
+                    total = uiState.totalExpense,
+                    onSliceClick = onSliceClick,
+                    modifier = Gutter,
+                )
+            }
+        }
     }
 }
 
@@ -241,7 +271,7 @@ fun ExpenseStatsScreen(
  * centre keeps showing the same total either way — which is what makes the two
  * views comparable at a glance rather than two separate charts to scroll past.
  *
- * Each legend row opens the transactions behind that slice.
+ * Each ranked row opens the transactions behind that slice.
  */
 @Composable
 private fun SpendingBreakdownCard(
@@ -249,87 +279,79 @@ private fun SpendingBreakdownCard(
     byPaymentMode: List<Slice>,
     total: Double,
     onSliceClick: (SpendingFilter) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val p = ExpenseTheme.palette
     var breakdown by rememberSaveable { mutableStateOf(Breakdown.CATEGORY) }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-        tonalElevation = 1.dp,
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Spending Breakdown",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                icon = Icons.Rounded.DonutLarge,
+                tint = p.textPrimary,
+                background = p.tile,
+                size = 46.dp,
+                iconSize = 22.dp,
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text("Spending Breakdown", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Text(
+                    "Tap a row to see its transactions",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textSecondary,
+                )
+            }
+        }
 
-            BreakdownToggle(selected = breakdown, onSelect = { breakdown = it })
+        Spacer(modifier = Modifier.height(16.dp))
 
-            Spacer(modifier = Modifier.height(20.dp))
+        SegmentedTabs(
+            options = Breakdown.entries,
+            selected = breakdown,
+            label = { it.label },
+            onSelect = { breakdown = it },
+        )
 
-            AnimatedContent(
-                targetState = breakdown,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                label = "spending_breakdown",
-            ) { mode ->
-                val slices = when (mode) {
-                    Breakdown.CATEGORY -> byCategory
-                    Breakdown.PAYMENT_MODE -> byPaymentMode
-                }
-                Column {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        DonutChart(slices = slices)
-                        // Capped to the ring's inner diameter so a long total
-                        // ellipsizes instead of spilling over the arcs.
-                        Column(
-                            modifier = Modifier.widthIn(max = 128.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = "Total Spent",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = CurrencyUtils.formatAmount(total),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        AnimatedContent(
+            targetState = breakdown,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "spending_breakdown",
+        ) { mode ->
+            val slices = when (mode) {
+                Breakdown.CATEGORY -> byCategory
+                Breakdown.PAYMENT_MODE -> byPaymentMode
+            }
+            Column {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    DonutChart(slices = slices)
+                    // Capped to the ring's inner diameter so a long total
+                    // shrinks instead of spilling over the arcs.
+                    Column(
+                        modifier = Modifier.widthIn(max = 124.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Total spent",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.textSecondary,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        AutoSizeText(
+                            text = formatMoney(total),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = p.textPrimary,
+                        )
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                    slices.forEach { s ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSliceClick(s.filter) }
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(s.color))
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(s.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Text("${(s.fraction * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
-                            Text(CurrencyUtils.formatAmount(s.amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "View ${s.label} transactions",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    slices.forEachIndexed { index, s ->
+                        RankedSliceRow(rank = index + 1, slice = s, onClick = { onSliceClick(s.filter) })
                     }
                 }
             }
@@ -338,36 +360,65 @@ private fun SpendingBreakdownCard(
 }
 
 @Composable
-private fun BreakdownToggle(selected: Breakdown, onSelect: (Breakdown) -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+private fun RankedSliceRow(rank: Int, slice: Slice, onClick: () -> Unit) {
+    val p = ExpenseTheme.palette
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.tile)
+            .border(1.dp, p.cardBorder, shape)
+            .clickable(onClickLabel = "View ${slice.label} transactions", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
-            Breakdown.entries.forEach { mode ->
-                val isSelected = mode == selected
-                Surface(
+        Text(
+            text = rank.toString().padStart(2, '0'),
+            style = MaterialTheme.typography.labelMedium,
+            color = p.textTertiary,
+            modifier = Modifier.width(22.dp),
+        )
+        IconTile(
+            icon = slice.icon,
+            tint = slice.color,
+            background = slice.color.copy(alpha = if (p.isDark) 0.22f else 0.16f),
+            size = 44.dp,
+            iconSize = 22.dp,
+            shape = RoundedCornerShape(14.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = slice.label,
+                style = MaterialTheme.typography.titleSmall,
+                color = p.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (slice.count == 1) "1 transaction" else "${slice.count} transactions",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textSecondary,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = formatMoney(slice.amount),
+                style = MaterialTheme.typography.titleSmall,
+                color = p.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelect(mode) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                ) {
-                    Text(
-                        text = mode.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    )
-                }
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(slice.color),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                ToneChip(text = "${(slice.fraction * 100).roundToInt()}%")
             }
         }
     }
@@ -375,59 +426,41 @@ private fun BreakdownToggle(selected: Breakdown, onSelect: (Breakdown) -> Unit) 
 
 /**
  * Ring rather than a filled pie: it leaves the middle free for the total, and
- * the hairline gap between arcs keeps two similarly-coloured neighbours apart.
+ * the gap between arcs keeps two similarly-coloured neighbours apart.
  */
 @Composable
 private fun DonutChart(slices: List<Slice>, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(200.dp)) {
-        val stroke = 30.dp.toPx()
-        val gap = if (slices.size > 1) 1.5f else 0f
+    val p = ExpenseTheme.palette
+    val sweep = remember(slices) { Animatable(0f) }
+    LaunchedEffect(slices) { sweep.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
+
+    Canvas(modifier = modifier.size(196.dp)) {
+        val stroke = 26.dp.toPx()
+        val arcSize = Size(size.width - stroke, size.height - stroke)
+        val topLeft = Offset(stroke / 2f, stroke / 2f)
+        drawArc(
+            color = p.track,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = stroke),
+        )
+        val gap = if (slices.size > 1) 2.5f else 0f
         var start = -90f
         slices.forEach { s ->
-            val sweep = s.fraction * 360f
+            val angle = s.fraction * 360f * sweep.value
             drawArc(
                 color = s.color,
                 startAngle = start,
-                sweepAngle = (sweep - gap).coerceAtLeast(0.6f),
+                sweepAngle = (angle - gap).coerceAtLeast(0.6f),
                 useCenter = false,
-                topLeft = Offset(stroke / 2f, stroke / 2f),
-                size = Size(size.width - stroke, size.height - stroke),
+                topLeft = topLeft,
+                size = arcSize,
                 style = Stroke(width = stroke),
             )
-            start += sweep
-        }
-    }
-}
-
-// ── Insights popup (moved from the old total cards) ───────────────────────────
-
-@Composable
-private fun InsightsDialog(uiState: ExpenseUiState, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("Insights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(16.dp))
-                InsightRow("Total Income", uiState.totalIncome, Color(0xFF2E7D32))
-                Spacer(modifier = Modifier.height(12.dp))
-                InsightRow("Total Expense", uiState.totalExpense, MaterialTheme.colorScheme.error)
-                Spacer(modifier = Modifier.height(12.dp))
-                InsightRow("Balance", uiState.balance, MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun InsightRow(label: String, amount: Double, accent: Color) {
-    Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.10f), modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(CurrencyUtils.formatAmount(amount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent)
+            start += angle
         }
     }
 }
@@ -435,20 +468,21 @@ private fun InsightRow(label: String, amount: Double, accent: Color) {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 private fun categorySlices(items: List<ExpenseItem>): List<Slice> =
-    slicesOf(items, { it.category }, ::categoryColor, SpendingFilter::ByCategory)
+    slicesOf(items, { it.category }, ::categoryColor, ::categoryIcon, SpendingFilter::ByCategory)
 
 private fun paymentModeSlices(items: List<ExpenseItem>): List<Slice> =
-    slicesOf(items, { it.paymentMode }, ::paymentModeColor, SpendingFilter::ByPaymentMode)
+    slicesOf(items, { it.paymentMode }, ::paymentModeColor, ::paymentModeIcon, SpendingFilter::ByPaymentMode)
 
 /** Groups spend by [keyOf] and turns each group into a share of the total. */
 private fun <K> slicesOf(
     items: List<ExpenseItem>,
     keyOf: (ExpenseItem) -> K,
     colorOf: (K) -> Color,
+    iconOf: (K) -> ImageVector,
     filterOf: (K) -> SpendingFilter,
 ): List<Slice> {
-    val totals = items
-        .groupBy(keyOf)
+    val groups = items.groupBy(keyOf)
+    val totals = groups
         .mapValues { entry -> entry.value.sumOf { it.amount } }
         .filter { it.value > 0.0 }
     val total = totals.values.sum()
@@ -461,10 +495,12 @@ private fun <K> slicesOf(
                 label = filter.label,
                 amount = amount,
                 fraction = (amount / total).toFloat(),
+                count = groups[key]?.size ?: 0,
                 color = colorOf(key),
+                icon = iconOf(key),
                 filter = filter,
             )
         }
 }
 
-// Slice colours live in ExpenseChartColors.kt — the drill-down screen shares them.
+// Slice colours and icons live in ExpenseChartColors.kt — the drill-down screen shares them.

@@ -1,56 +1,55 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.dev.trackone.core.common.util.CurrencyUtils
 import com.dev.trackone.core.common.util.DateUtils
-import com.dev.trackone.core.ui.component.TrackOneEmptyState
-import com.dev.trackone.core.ui.theme.Dimens
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.TimePeriod
+import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
+import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
+import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
+import com.dev.trackone.feature.expense.presentation.components.SegmentedTabs
+import com.dev.trackone.feature.expense.presentation.components.StatTile
+import com.dev.trackone.feature.expense.presentation.components.formatMoney
+import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+private val Gutter = Modifier.padding(horizontal = 20.dp)
+
+/** Which side of the ledger the list shows. */
+private enum class LedgerFilter(val label: String) {
+    ALL("All"),
+    EXPENSES("Expenses"),
+    INCOME("Income"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpenseTransactionsScreen(
     uiState: ExpenseUiState,
@@ -64,9 +63,21 @@ fun ExpenseTransactionsScreen(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // Group items by day (start of day millis)
-    val groupedItems = remember(uiState.items) {
-        uiState.items.groupBy { DateUtils.getStartOfDay(it.date) }
+    val p = ExpenseTheme.palette
+    var filter by rememberSaveable { mutableStateOf(LedgerFilter.ALL) }
+
+    val visible = remember(uiState.items, filter) {
+        when (filter) {
+            LedgerFilter.ALL -> uiState.items
+            LedgerFilter.EXPENSES -> uiState.items.filter { !it.isIncome }
+            LedgerFilter.INCOME -> uiState.items.filter { it.isIncome }
+        }
+    }
+    // Group by day (start of day millis), newest first.
+    val grouped = remember(visible) {
+        visible
+            .sortedByDescending { it.date }
+            .groupBy { DateUtils.getStartOfDay(it.date) }
             .toSortedMap(compareByDescending { it })
     }
 
@@ -75,176 +86,120 @@ fun ExpenseTransactionsScreen(
     cal.add(Calendar.DAY_OF_YEAR, -1)
     val yesterdayStart = DateUtils.getStartOfDay(cal.timeInMillis)
 
-    Scaffold(
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                Text(
-                    text = "Transactions",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f),
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 130.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                ExpenseTopBar(
+                    title = "Transactions",
+                    subtitle = if (uiState.items.size == 1) "1 entry" else "${uiState.items.size} entries",
+                    onBack = onBack,
                 )
             }
-        },
-        bottomBar = {
-            // Total card, lifted above the floating bottom navigation.
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 84.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 8.dp,
-            ) {
+
+            item {
+                PeriodSelector(
+                    selectedPeriod = uiState.selectedPeriod,
+                    onPeriodChange = onPeriodChange,
+                    dateLabel = dateLabel,
+                    currentDate = uiState.currentDate,
+                    onNavigateDate = onNavigateDate,
+                    onPickDate = onPickDate,
+                    modifier = Gutter,
+                )
+            }
+
+            item {
                 Row(
-                    modifier = Modifier
+                    modifier = Gutter
                         .fillMaxWidth()
-                        .padding(horizontal = Dimens.SpacingLg, vertical = Dimens.SpacingMd),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = "Total Expenses",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
+                    StatTile(
+                        icon = Icons.Rounded.NorthEast,
+                        label = "Spent",
+                        value = formatMoney(uiState.totalExpense),
+                        highlighted = true,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = CurrencyUtils.formatAmount(uiState.totalExpense),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    StatTile(
+                        icon = Icons.Rounded.SouthWest,
+                        label = "Received",
+                        value = formatMoney(uiState.totalIncome),
+                        valueColor = p.positive,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
                 }
             }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            modifier = modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = Dimens.SpacingXxl),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Period Toggle & Date Nav
+
+            item {
+                SegmentedTabs(
+                    options = LedgerFilter.entries,
+                    selected = filter,
+                    label = { it.label },
+                    onSelect = { filter = it },
+                    thumbColor = p.forest,
+                    selectedTextColor = p.onForest,
+                    modifier = Gutter,
+                )
+            }
+
+            if (grouped.isEmpty()) {
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
-                    ) {
-                        SharedTimePeriodToggle(
-                            selectedPeriod = uiState.selectedPeriod,
-                            onPeriodSelected = onPeriodChange,
-                            modifier = Modifier
-                                .padding(horizontal = Dimens.SpacingLg)
-                                .padding(top = Dimens.SpacingMd, bottom = 4.dp),
-                        )
-                        
-                        SharedDateNavigationRow(
-                            dateLabel = dateLabel,
-                            period = uiState.selectedPeriod,
-                            currentDate = uiState.currentDate,
-                            onPrevious = { onNavigateDate(false) },
-                            onNext = { onNavigateDate(true) },
-                            onPickDate = onPickDate,
-                            modifier = Modifier.padding(horizontal = Dimens.SpacingLg).padding(bottom = 8.dp)
+                    ExpenseCard(modifier = Gutter.fillMaxWidth()) {
+                        ExpenseEmptyState(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "No transactions",
+                            subtitle = when (filter) {
+                                LedgerFilter.ALL -> "Nothing recorded for $dateLabel."
+                                LedgerFilter.EXPENSES -> "No expenses recorded for $dateLabel."
+                                LedgerFilter.INCOME -> "No income recorded for $dateLabel."
+                            },
                         )
                     }
                 }
-
-                if (groupedItems.isEmpty()) {
-                    item {
-                        TrackOneEmptyState(
-                            icon = Icons.Default.FilterList,
-                            title = "No transactions",
-                            subtitle = "You have no expenses for this period.",
-                            modifier = Modifier
+            } else {
+                grouped.forEach { (dayMillis, itemsForDay) ->
+                    item(key = "header_$dayMillis") {
+                        val spent = itemsForDay.filter { !it.isIncome }.sumOf { it.amount }
+                        val received = itemsForDay.filter { it.isIncome }.sumOf { it.amount }
+                        Row(
+                            modifier = Gutter
                                 .fillMaxWidth()
-                                .padding(vertical = Dimens.SpacingXxl),
-                        )
-                    }
-                } else {
-                    groupedItems.forEach { (dayMillis, itemsForDay) ->
-                        // Date Header Sticky
-                        stickyHeader(key = "header_$dayMillis") {
-                            val dateStr = when (dayMillis) {
-                                todayStart -> "Today, ${DateUtils.formatDate(dayMillis)}"
-                                yesterdayStart -> "Yesterday, ${DateUtils.formatDate(dayMillis)}"
-                                else -> DateUtils.formatDate(dayMillis)
-                            }
-                            
-                            val dayTotal = itemsForDay.filter { !it.isIncome }.sumOf { it.amount }
-                            
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .padding(horizontal = Dimens.SpacingLg, vertical = Dimens.SpacingSm),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = dateStr,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "Total: ${CurrencyUtils.formatAmount(dayTotal)}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        // Items for this day
-                        items(
-                            items = itemsForDay,
-                            key = { it.id }
-                        ) { item ->
-                            // Custom item layout that mimics the design: icon in rounded box, title, time/cat, amount, chevron
-                            ExpenseListItem(
-                                item = item,
-                                onClick = { onItemClick(item) },
-                                modifier = Modifier.padding(horizontal = Dimens.SpacingLg, vertical = 4.dp)
+                                .padding(top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = dayHeaderLabel(dayMillis, todayStart, yesterdayStart),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.textPrimary,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            Text(
+                                text = if (filter == LedgerFilter.INCOME || (spent == 0.0 && received > 0.0)) {
+                                    "Received ${formatMoney(received)}"
+                                } else {
+                                    "Spent ${formatMoney(spent)}"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.textSecondary,
                             )
                         }
-                        
-                        item {
-                            Spacer(modifier = Modifier.padding(bottom = Dimens.SpacingMd))
-                        }
+                    }
+                    item(key = "group_$dayMillis") {
+                        TransactionGroupCard(
+                            items = itemsForDay,
+                            onItemClick = onItemClick,
+                            modifier = Gutter,
+                        )
                     }
                 }
             }

@@ -1,10 +1,8 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,53 +11,51 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.dev.trackone.core.common.util.CurrencyUtils
+import com.dev.trackone.feature.expense.domain.model.ExpenseCategory
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.ExpenseUiState
 import com.dev.trackone.feature.expense.presentation.TimePeriod
+import com.dev.trackone.feature.expense.presentation.components.AutoSizeText
+import com.dev.trackone.feature.expense.presentation.components.BarDatum
+import com.dev.trackone.feature.expense.presentation.components.ChipTone
+import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
+import com.dev.trackone.feature.expense.presentation.components.ComparisonBar
+import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
+import com.dev.trackone.feature.expense.presentation.components.ExpenseEmptyState
+import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
+import com.dev.trackone.feature.expense.presentation.components.IconTile
+import com.dev.trackone.feature.expense.presentation.components.SectionHeader
+import com.dev.trackone.feature.expense.presentation.components.ToneChip
+import com.dev.trackone.feature.expense.presentation.components.TrendBarChart
+import com.dev.trackone.feature.expense.presentation.components.formatMoney
+import com.dev.trackone.feature.expense.presentation.components.signedMoney
+import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
 import com.dev.trackone.feature.expense.sms.presentation.detected.DetectedTransactionsBadgeButton
+import java.text.DateFormatSymbols
 import java.util.Calendar
+import kotlin.math.roundToInt
 
-private val HeroGradient = Brush.linearGradient(listOf(Color(0xFF039BE5), Color(0xFF01579B)))
+private val Gutter = Modifier.padding(horizontal = 20.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,352 +71,337 @@ fun ExpenseHomeScreen(
     onRefresh: () -> Unit = {},
     pendingDetectedCount: Int = 0,
     onDetectedTransactionsClick: () -> Unit = {},
+    onStatsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val p = ExpenseTheme.palette
     val recent = remember(uiState.items) {
-        uiState.items.sortedByDescending { it.date }.take(6)
+        uiState.items.sortedByDescending { it.date }.take(5)
     }
-    val periodWord = when (uiState.selectedPeriod) {
-        TimePeriod.DAY -> "Today"
-        TimePeriod.MONTH -> "This Month"
-        TimePeriod.YEAR -> "This Year"
+    val trend = remember(uiState.expenseItems, uiState.selectedPeriod, uiState.currentDate) {
+        trendBars(uiState.expenseItems, uiState.selectedPeriod, uiState.currentDate)
     }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize(),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 140.dp),
+            contentPadding = PaddingValues(bottom = 130.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Header(
-                    selectedPeriod = uiState.selectedPeriod,
-                    onPeriodChange = onPeriodChange,
-                    pendingDetectedCount = pendingDetectedCount,
-                    onDetectedTransactionsClick = onDetectedTransactionsClick,
+                ExpenseTopBar(
+                    title = "Expense Tracker",
+                    subtitle = greeting(),
+                    leading = {
+                        IconTile(
+                            icon = Icons.Rounded.AccountBalanceWallet,
+                            tint = p.onForest,
+                            background = p.forest,
+                            size = 46.dp,
+                            iconSize = 22.dp,
+                        )
+                    },
+                    actions = {
+                        DetectedTransactionsBadgeButton(
+                            count = pendingDetectedCount,
+                            onClick = onDetectedTransactionsClick,
+                        )
+                    },
                 )
             }
 
             item {
-                HeroCard(
-                    totalSpent = uiState.totalExpense,
-                    balance = uiState.balance,
-                    periodWord = periodWord,
+                PeriodSelector(
+                    selectedPeriod = uiState.selectedPeriod,
+                    onPeriodChange = onPeriodChange,
                     dateLabel = dateLabel,
-                    period = uiState.selectedPeriod,
                     currentDate = uiState.currentDate,
                     onNavigateDate = onNavigateDate,
                     onPickDate = onPickDate,
-                    expenseItems = uiState.expenseItems,
+                    modifier = Gutter,
                 )
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Recent Transactions",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onViewAllClick() }
-                            .padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "View All",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(end = 2.dp),
-                        )
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowRight,
-                            contentDescription = "View all transactions",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            if (recent.isEmpty()) {
-                item {
-                    Text(
-                        text = "No transactions in $periodWord. Tap + to add one.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-                    )
-                }
-            } else {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 1.dp,
-                        tonalElevation = 1.dp,
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                            recent.forEachIndexed { index, item ->
-                                ExpenseListItem(item = item, onClick = { onItemClick(item) })
-                                if (index != recent.lastIndex) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun Header(
-    selectedPeriod: TimePeriod,
-    onPeriodChange: (TimePeriod) -> Unit,
-    pendingDetectedCount: Int,
-    onDetectedTransactionsClick: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Default.AccountBalanceWallet,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(26.dp),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = "Expense Tracker",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.FilterList,
-                    contentDescription = "Change period",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                SpentHeroCard(
+                    totalSpent = uiState.totalExpense,
+                    totalIncome = uiState.totalIncome,
+                    balance = uiState.balance,
+                    transactionCount = uiState.items.size,
+                    dateLabel = dateLabel,
+                    onStatsClick = onStatsClick,
+                    modifier = Gutter,
                 )
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                TimePeriod.entries.forEach { period ->
-                    DropdownMenuItem(
-                        text = { Text(period.label) },
-                        onClick = {
-                            onPeriodChange(period)
-                            menuOpen = false
-                        },
+
+            item {
+                TrendCard(
+                    period = uiState.selectedPeriod,
+                    bars = trend,
+                    modifier = Gutter,
+                )
+            }
+
+            item {
+                SectionHeader(
+                    title = "Recent Transactions",
+                    actionLabel = "View all",
+                    onAction = onViewAllClick,
+                    modifier = Gutter.padding(top = 4.dp),
+                )
+            }
+
+            item {
+                if (recent.isEmpty()) {
+                    ExpenseCard(modifier = Gutter.fillMaxWidth()) {
+                        ExpenseEmptyState(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "No transactions yet",
+                            subtitle = "Nothing recorded for $dateLabel. Tap + to add one.",
+                        )
+                    }
+                } else {
+                    TransactionGroupCard(
+                        items = recent,
+                        onItemClick = onItemClick,
+                        showDate = uiState.selectedPeriod != TimePeriod.DAY,
+                        modifier = Gutter,
                     )
                 }
             }
         }
-        DetectedTransactionsBadgeButton(
-            count = pendingDetectedCount,
-            onClick = onDetectedTransactionsClick,
-        )
     }
 }
 
-// ── Hero card ─────────────────────────────────────────────────────────────────
+// ── Hero: total spent ─────────────────────────────────────────────────────────
 
 @Composable
-private fun HeroCard(
+private fun SpentHeroCard(
     totalSpent: Double,
+    totalIncome: Double,
     balance: Double,
-    periodWord: String,
+    transactionCount: Int,
     dateLabel: String,
-    period: TimePeriod,
-    currentDate: Long,
-    onNavigateDate: (Boolean) -> Unit,
-    onPickDate: (Long) -> Unit,
-    expenseItems: List<ExpenseItem>,
+    onStatsClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        shadowElevation = 4.dp,
-    ) {
-        Box(
+    val p = ExpenseTheme.palette
+    val scale = maxOf(totalSpent, totalIncome).takeIf { it > 0 } ?: 1.0
+
+    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                icon = Icons.Rounded.Payments,
+                tint = p.textPrimary,
+                background = p.tile,
+                size = 46.dp,
+                iconSize = 22.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Total Spent",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.textPrimary,
+                )
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textSecondary,
+                )
+            }
+            CircleIconButton(
+                icon = Icons.Rounded.NorthEast,
+                contentDescription = "Open statistics",
+                onClick = onStatsClick,
+                size = 44.dp,
+                iconSize = 20.dp,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AutoSizeText(
+                text = formatMoney(totalSpent),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                color = p.textPrimary,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            if (totalIncome > 0) {
+                val share = (totalSpent / totalIncome * 100).roundToInt()
+                ToneChip(
+                    text = "$share% of income",
+                    tone = when {
+                        share > 100 -> ChipTone.Negative
+                        share >= 80 -> ChipTone.Accent
+                        else -> ChipTone.Positive
+                    },
+                    filled = share <= 100,
+                )
+            } else {
+                ToneChip(
+                    text = if (transactionCount == 1) "1 entry" else "$transactionCount entries",
+                    tone = ChipTone.Positive,
+                    filled = true,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        val innerShape = RoundedCornerShape(22.dp)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(HeroGradient, RoundedCornerShape(24.dp))
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .clip(innerShape)
+                .background(p.tile)
+                .border(1.dp, p.cardBorder, innerShape)
+                .padding(16.dp),
         ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Total Spent",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.9f),
-                    )
-                    PeriodChip(
-                        dateLabel = dateLabel,
-                        period = period,
-                        currentDate = currentDate,
-                        onPickDate = onPickDate,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
+            ComparisonBar(
+                label = "Income",
+                value = formatMoney(totalIncome),
+                fraction = (totalIncome / scale).toFloat(),
+                color = p.mint,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            ComparisonBar(
+                label = "Expenses",
+                value = formatMoney(totalSpent),
+                fraction = (totalSpent / scale).toFloat(),
+                color = p.peach,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = CurrencyUtils.formatAmount(totalSpent),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    text = periodWord,
+                    text = "Balance",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = p.textSecondary,
+                    modifier = Modifier.weight(1f),
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-                Sparkline(
-                    values = remember(expenseItems) { dailyTotals(expenseItems) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Remaining Balance: ${CurrencyUtils.formatAmount(balance)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.9f),
+                    text = signedMoney(balance, isIncome = balance >= 0),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (balance >= 0) p.positive else p.negative,
                 )
             }
+        }
+    }
+}
+
+// ── Trend ─────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun TrendCard(
+    period: TimePeriod,
+    bars: List<BarDatum>,
+    modifier: Modifier = Modifier,
+) {
+    val p = ExpenseTheme.palette
+    val (title, subtitle) = when (period) {
+        TimePeriod.DAY -> "Top Categories" to "Where the day's money went"
+        TimePeriod.MONTH -> "Spending Trend" to "Spent per week of the month"
+        TimePeriod.YEAR -> "Spending Trend" to "Spent per month"
+    }
+
+    ExpenseCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                icon = Icons.Rounded.BarChart,
+                tint = p.textPrimary,
+                background = p.tile,
+                size = 46.dp,
+                iconSize = 22.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (bars.none { it.value > 0 }) {
+            Text(
+                text = "No spending recorded in this period yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.textSecondary,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        } else {
+            TrendBarChart(bars = bars)
         }
     }
 }
 
 /**
- * Chip showing the current period label; tapping opens a picker in that same
- * granularity. It used to list months whatever the filter said, so picking a
- * date in Day or Year mode was impossible — and choosing one silently dropped
- * you back into Month.
+ * Buckets the period's spend into a handful of bars: categories for a single
+ * day (time of day is unreliable for manually added entries), weeks for a
+ * month, months for a year.
  */
-@Composable
-private fun PeriodChip(
-    dateLabel: String,
-    period: TimePeriod,
-    currentDate: Long,
-    onPickDate: (Long) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
+private fun trendBars(items: List<ExpenseItem>, period: TimePeriod, currentDate: Long): List<BarDatum> =
+    when (period) {
+        TimePeriod.DAY -> items
+            .groupBy { it.category }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .entries
+            .sortedByDescending { it.value }
+            .take(4)
+            .map { BarDatum(shortCategoryLabel(it.key), it.value) }
 
-    Surface(
-        onClick = { open = true },
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.18f),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = dateLabel,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = when (period) {
-                    TimePeriod.DAY -> "Choose a day"
-                    TimePeriod.MONTH -> "Choose a month"
-                    TimePeriod.YEAR -> "Choose a year"
-                },
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
+        TimePeriod.MONTH -> {
+            val daysInMonth = Calendar.getInstance()
+                .apply { timeInMillis = currentDate }
+                .getActualMaximum(Calendar.DAY_OF_MONTH)
+            val buckets = DoubleArray(5)
+            val cal = Calendar.getInstance()
+            items.forEach {
+                cal.timeInMillis = it.date
+                val day = cal.get(Calendar.DAY_OF_MONTH)
+                buckets[((day - 1) / 7).coerceIn(0, 4)] += it.amount
+            }
+            (0 until 5).mapNotNull { week ->
+                val first = week * 7 + 1
+                val last = if (week == 4) daysInMonth else first + 6
+                if (first > daysInMonth) null else BarDatum("$first–$last", buckets[week])
+            }
+        }
+
+        TimePeriod.YEAR -> {
+            val buckets = DoubleArray(12)
+            val cal = Calendar.getInstance()
+            items.forEach {
+                cal.timeInMillis = it.date
+                buckets[cal.get(Calendar.MONTH)] += it.amount
+            }
+            val names = DateFormatSymbols.getInstance().shortMonths
+            (0 until 12).map { BarDatum(names[it], buckets[it]) }
         }
     }
 
-    if (open) {
-        PeriodPickerDialog(
-            period = period,
-            currentDate = currentDate,
-            onPick = onPickDate,
-            onDismiss = { open = false },
-        )
-    }
+private fun shortCategoryLabel(c: ExpenseCategory): String = when (c) {
+    ExpenseCategory.FOOD -> "Food"
+    ExpenseCategory.TRANSPORTATION -> "Transport"
+    ExpenseCategory.HEALTHCARE -> "Health"
+    ExpenseCategory.SAVINGS -> "Savings"
+    ExpenseCategory.PERSONAL -> "Personal"
+    ExpenseCategory.ENTERTAINMENT -> "Leisure"
+    ExpenseCategory.OTHER_EXPENSE -> "Other"
+    else -> c.displayName
 }
 
-@Composable
-private fun Sparkline(values: List<Float>, modifier: Modifier = Modifier) {
-    val line = Color.White
-    Canvas(modifier = modifier) {
-        if (values.size < 2) {
-            // Flat baseline
-            drawLine(
-                color = line.copy(alpha = 0.6f),
-                start = Offset(0f, size.height * 0.7f),
-                end = Offset(size.width, size.height * 0.7f),
-                strokeWidth = 3f,
-                cap = StrokeCap.Round,
-            )
-            return@Canvas
-        }
-        val maxV = values.max().coerceAtLeast(1f)
-        val stepX = size.width / (values.size - 1)
-        val points = values.mapIndexed { i, v ->
-            Offset(i * stepX, size.height - (v / maxV) * size.height * 0.9f - size.height * 0.05f)
-        }
-        val path = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (p in points.drop(1)) lineTo(p.x, p.y)
-        }
-        drawPath(path, color = line.copy(alpha = 0.9f), style = Stroke(width = 3f, cap = StrokeCap.Round))
+private fun greeting(): String {
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> "Good morning"
+        hour < 17 -> "Good afternoon"
+        else -> "Good evening"
     }
-}
-
-/** Buckets expense amounts by day (in date order) for the sparkline. */
-private fun dailyTotals(items: List<ExpenseItem>): List<Float> {
-    if (items.isEmpty()) return emptyList()
-    val byDay = sortedMapOf<Int, Float>()
-    for (item in items) {
-        val cal = Calendar.getInstance().apply { timeInMillis = item.date }
-        val key = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
-        byDay[key] = (byDay[key] ?: 0f) + item.amount.toFloat()
-    }
-    return byDay.values.toList()
 }
