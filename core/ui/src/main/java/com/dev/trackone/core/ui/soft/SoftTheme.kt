@@ -1,4 +1,4 @@
-package com.dev.trackone.feature.expense.presentation.theme
+package com.dev.trackone.core.ui.soft
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -21,17 +21,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dev.trackone.core.ui.theme.LocalIsAmoled
-import com.dev.trackone.feature.expense.R
+import com.dev.trackone.core.ui.R
 
 // ============================================================================
-// Expense module look: soft mint canvas, frosted cards, deep forest-green for
-// anything selected or primary, and a warm peach for the one thing on screen
-// that should draw the eye.
+// The "soft" look shared by the feature modules: a mint canvas, frosted cards,
+// deep forest-green for anything selected or primary, and a warm peach for the
+// one thing on screen that should draw the eye.
 // ============================================================================
 
 /** Colours the Material scheme has no slot for (peach accent, chart mint, card tiers). */
 @Immutable
-data class ExpensePalette(
+data class SoftPalette(
     val isDark: Boolean,
     /** Top and bottom of the screen's background wash. */
     val backgroundTop: Color,
@@ -66,7 +66,7 @@ data class ExpensePalette(
     val shadow: Color,
 )
 
-private val LightPalette = ExpensePalette(
+private val LightPalette = SoftPalette(
     isDark = false,
     backgroundTop = Color(0xFFF1F7F2),
     backgroundBottom = Color(0xFFE3EEE6),
@@ -92,7 +92,7 @@ private val LightPalette = ExpensePalette(
     shadow = Color(0xFF1E4D3B),
 )
 
-private val DarkPalette = ExpensePalette(
+private val DarkPalette = SoftPalette(
     isDark = true,
     backgroundTop = Color(0xFF111B15),
     backgroundBottom = Color(0xFF0B120E),
@@ -128,7 +128,7 @@ private val AmoledPalette = DarkPalette.copy(
     track = Color(0xFF1C2821),
 )
 
-private fun ExpensePalette.toColorScheme(): ColorScheme =
+private fun SoftPalette.toColorScheme(): ColorScheme =
     if (isDark) {
         darkColorScheme(
             primary = forest,
@@ -212,7 +212,7 @@ private fun ExpensePalette.toColorScheme(): ColorScheme =
 // the large sizes the money amounts use.
 // ============================================================================
 
-val ExpenseFontFamily = FontFamily(
+val SoftFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
     Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
@@ -221,14 +221,14 @@ val ExpenseFontFamily = FontFamily(
 )
 
 private fun style(weight: FontWeight, size: Int, line: Int, tracking: Double = 0.0) = TextStyle(
-    fontFamily = ExpenseFontFamily,
+    fontFamily = SoftFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
     letterSpacing = tracking.sp,
 )
 
-private val ExpenseTypography = Typography(
+private val SoftTypography = Typography(
     displayLarge = style(FontWeight.Bold, 52, 60, -1.2),
     displayMedium = style(FontWeight.Bold, 42, 50, -1.0),
     displaySmall = style(FontWeight.Bold, 34, 42, -0.8),
@@ -246,7 +246,7 @@ private val ExpenseTypography = Typography(
     labelSmall = style(FontWeight.Medium, 11, 14, 0.1),
 )
 
-private val ExpenseShapes = Shapes(
+private val SoftShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
@@ -254,33 +254,33 @@ private val ExpenseShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-private val LocalExpensePalette = staticCompositionLocalOf { LightPalette }
+private val LocalSoftPalette = staticCompositionLocalOf { LightPalette }
 
-object ExpenseTheme {
-    val palette: ExpensePalette
+object SoftTheme {
+    val palette: SoftPalette
         @Composable
         @ReadOnlyComposable
-        get() = LocalExpensePalette.current
+        get() = LocalSoftPalette.current
 }
 
 /**
- * Re-themes everything inside the expense module. Light/dark follows whatever
+ * Re-themes everything inside a feature module. Light/dark follows whatever
  * the app theme already resolved to (it has its own Light/Dark/AMOLED/System
  * setting), so this only swaps the palette, never the mode.
  */
 @Composable
-fun ExpenseTheme(content: @Composable () -> Unit) {
+fun SoftTheme(content: @Composable () -> Unit) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val palette = when {
         isDark && LocalIsAmoled.current -> AmoledPalette
         isDark -> DarkPalette
         else -> LightPalette
     }
-    CompositionLocalProvider(LocalExpensePalette provides palette) {
+    CompositionLocalProvider(LocalSoftPalette provides palette) {
         MaterialTheme(
             colorScheme = palette.toColorScheme(),
-            typography = ExpenseTypography,
-            shapes = ExpenseShapes,
+            typography = SoftTypography,
+            shapes = SoftShapes,
             content = content,
         )
     }

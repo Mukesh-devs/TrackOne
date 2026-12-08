@@ -1,11 +1,6 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,20 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.SouthWest
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,15 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.CurrencyUtils
@@ -62,11 +46,16 @@ import com.dev.trackone.core.ui.component.TrackOneDatePicker
 import com.dev.trackone.feature.expense.domain.model.ExpenseCategory
 import com.dev.trackone.feature.expense.domain.model.PaymentMode
 import com.dev.trackone.feature.expense.presentation.ExpenseFormState
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.PrimaryPillButton
-import com.dev.trackone.feature.expense.presentation.components.SegmentedTabs
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SoftDateField
+import com.dev.trackone.core.ui.soft.SoftSelectChip
+import com.dev.trackone.core.ui.soft.SoftTextField
+import com.dev.trackone.core.ui.soft.SoftErrorText
+import com.dev.trackone.core.ui.soft.SoftFieldLabel
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.SegmentedTabs
+import com.dev.trackone.core.ui.soft.SoftTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,7 +72,7 @@ fun ExpenseAddScreen(
     onSaveSuccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     var showDatePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(formState.saveSuccess) {
@@ -121,10 +110,10 @@ fun ExpenseAddScreen(
             error = formState.amountError,
         )
 
-        ExpenseCard(modifier = Modifier.fillMaxWidth()) {
-            FieldLabel("Title", hint = "Required")
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Title", hint = "Required")
             Spacer(modifier = Modifier.height(10.dp))
-            InputField(
+            SoftTextField(
                 value = formState.title,
                 onValueChange = onTitleChange,
                 placeholder = if (formState.isIncome) "e.g., Salary, Refund" else "e.g., Groceries, Fuel",
@@ -134,24 +123,25 @@ fun ExpenseAddScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            FieldLabel("Date", hint = "Required")
+            SoftFieldLabel("Date", hint = "Required")
             Spacer(modifier = Modifier.height(10.dp))
-            DateField(
-                date = formState.date,
+            SoftDateField(
+                text = formState.date?.let { DateUtils.formatDate(it, "EEE, dd MMM yyyy") },
+                placeholder = "Pick a date",
                 error = formState.dateError,
                 onClick = { showDatePicker = true },
             )
         }
 
-        ExpenseCard(modifier = Modifier.fillMaxWidth()) {
-            FieldLabel("Category", hint = "Optional")
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Category", hint = "Optional")
             Spacer(modifier = Modifier.height(12.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 categories.forEach { category ->
-                    SelectChip(
+                    SoftSelectChip(
                         label = category.displayName,
                         icon = categoryIcon(category),
                         accent = categoryColor(category),
@@ -160,18 +150,18 @@ fun ExpenseAddScreen(
                     )
                 }
             }
-            formState.categoryError?.let { ErrorText(it) }
+            formState.categoryError?.let { SoftErrorText(it) }
         }
 
-        ExpenseCard(modifier = Modifier.fillMaxWidth()) {
-            FieldLabel("Payment mode", hint = "Required")
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Payment mode", hint = "Required")
             Spacer(modifier = Modifier.height(12.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PaymentMode.entries.forEach { mode ->
-                    SelectChip(
+                    SoftSelectChip(
                         label = mode.displayName,
                         icon = paymentModeIcon(mode),
                         accent = paymentModeColor(mode),
@@ -180,13 +170,13 @@ fun ExpenseAddScreen(
                     )
                 }
             }
-            formState.paymentModeError?.let { ErrorText(it) }
+            formState.paymentModeError?.let { SoftErrorText(it) }
         }
 
-        ExpenseCard(modifier = Modifier.fillMaxWidth()) {
-            FieldLabel("Notes", hint = "Optional")
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Notes", hint = "Optional")
             Spacer(modifier = Modifier.height(10.dp))
-            InputField(
+            SoftTextField(
                 value = formState.notes,
                 onValueChange = onNotesChange,
                 placeholder = "Add a note…",
@@ -231,11 +221,11 @@ private fun AmountCard(
     isIncome: Boolean,
     error: String?,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val wash = if (isIncome) p.mintSoft else p.peachSoft
     val style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, color = p.textPrimary)
 
-    ExpenseCard(
+    SoftCard(
         modifier = Modifier.fillMaxWidth(),
         brush = Brush.linearGradient(listOf(wash, p.card)),
     ) {
@@ -283,183 +273,6 @@ private fun AmountCard(
                 },
             )
         }
-        error?.let { ErrorText(it) }
-    }
-}
-
-// ── Form pieces ───────────────────────────────────────────────────────────────
-
-@Composable
-private fun FieldLabel(text: String, hint: String? = null) {
-    val p = ExpenseTheme.palette
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            color = p.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        if (hint != null) {
-            Text(text = hint, style = MaterialTheme.typography.labelSmall, color = p.textTertiary)
-        }
-    }
-}
-
-@Composable
-private fun ErrorText(message: String) {
-    Text(
-        text = message,
-        style = MaterialTheme.typography.bodySmall,
-        color = ExpenseTheme.palette.negative,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-    )
-}
-
-/** Soft filled field: no outline until focused, then a forest-green ring. */
-@Composable
-private fun InputField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    leadingIcon: ImageVector? = null,
-    error: String? = null,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    imeAction: ImeAction = ImeAction.Next,
-) {
-    val p = ExpenseTheme.palette
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val borderColor by animateColorAsState(
-        when {
-            error != null -> p.negative
-            focused -> p.forest
-            else -> p.cardBorder
-        },
-        label = "field_border",
-    )
-    val shape = RoundedCornerShape(18.dp)
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.textPrimary)
-
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        interactionSource = interaction,
-        singleLine = singleLine,
-        minLines = minLines,
-        textStyle = textStyle,
-        cursorBrush = SolidColor(p.forest),
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            imeAction = imeAction,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-        decorationBox = { inner ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(p.tile)
-                    .border(if (focused || error != null) 1.5.dp else 1.dp, borderColor, shape)
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
-            ) {
-                if (leadingIcon != null) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = if (focused) p.forest else p.textSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(text = placeholder, style = textStyle.copy(color = p.textTertiary))
-                    }
-                    inner()
-                }
-            }
-        },
-    )
-    error?.let { ErrorText(it) }
-}
-
-@Composable
-private fun DateField(date: Long?, error: String?, onClick: () -> Unit) {
-    val p = ExpenseTheme.palette
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(p.tile)
-            .border(if (error != null) 1.5.dp else 1.dp, if (error != null) p.negative else p.cardBorder, shape)
-            .clickable(onClickLabel = "Choose date", onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconTile(
-            icon = Icons.Rounded.CalendarMonth,
-            tint = p.forest,
-            background = p.mintSoft,
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = date?.let { DateUtils.formatDate(it, "EEE, dd MMM yyyy") } ?: "Pick a date",
-                style = MaterialTheme.typography.titleSmall,
-                color = if (date != null) p.textPrimary else p.textTertiary,
-            )
-            Text(text = "Tap to change", style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
-        }
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = p.textSecondary,
-        )
-    }
-    error?.let { ErrorText(it) }
-}
-
-/** Selectable pill with a tinted icon; turns forest green when chosen. */
-@Composable
-private fun SelectChip(
-    label: String,
-    icon: ImageVector,
-    accent: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val p = ExpenseTheme.palette
-    val bg by animateColorAsState(if (selected) p.forest else p.tile, label = "chip_bg")
-    val fg by animateColorAsState(if (selected) p.onForest else p.textPrimary, label = "chip_fg")
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, if (selected) Color.Transparent else p.cardBorder, CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(if (selected) p.onForest.copy(alpha = 0.18f) else accent.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) p.onForest else accent,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = fg)
+        error?.let { SoftErrorText(it) }
     }
 }

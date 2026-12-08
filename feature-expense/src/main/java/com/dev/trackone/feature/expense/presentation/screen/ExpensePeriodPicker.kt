@@ -39,8 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.SoftTheme
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.TimeZone
@@ -148,7 +148,7 @@ private fun MonthPickerDialog(currentDate: Long, onPick: (Long) -> Unit, onDismi
                 text = "$year",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = ExpenseTheme.palette.textPrimary,
+                color = SoftTheme.palette.textPrimary,
             )
             CircleIconButton(
                 icon = Icons.Rounded.ChevronRight,
@@ -230,7 +230,7 @@ private fun PickerScaffold(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(32.dp),
@@ -266,7 +266,7 @@ private fun PickerCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     Surface(
         onClick = onClick,
         modifier = modifier.height(46.dp),

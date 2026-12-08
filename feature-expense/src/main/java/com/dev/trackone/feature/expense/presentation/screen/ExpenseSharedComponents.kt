@@ -40,13 +40,13 @@ import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.DateUtils
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.TimePeriod
-import com.dev.trackone.feature.expense.presentation.components.CircleIconButton
-import com.dev.trackone.feature.expense.presentation.components.ExpenseCard
-import com.dev.trackone.feature.expense.presentation.components.IconTile
-import com.dev.trackone.feature.expense.presentation.components.PillTabs
-import com.dev.trackone.feature.expense.presentation.components.ToneChip
-import com.dev.trackone.feature.expense.presentation.components.signedMoney
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.PillTabs
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.signedMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 
 /**
  * Day / Month / Year pills over a date stepper, shared by Home, Transactions
@@ -65,7 +65,7 @@ fun PeriodSelector(
     onPickDate: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     var showPicker by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -167,7 +167,7 @@ fun ExpenseListItem(
     modifier: Modifier = Modifier,
     showDate: Boolean = false,
 ) {
-    val p = ExpenseTheme.palette
+    val p = SoftTheme.palette
     val color = categoryColor(item.category)
     val shape = RoundedCornerShape(22.dp)
     val whenText = if (showDate) {
@@ -241,7 +241,7 @@ fun TransactionGroupCard(
     modifier: Modifier = Modifier,
     showDate: Boolean = false,
 ) {
-    ExpenseCard(
+    SoftCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         contentPadding = PaddingValues(8.dp),

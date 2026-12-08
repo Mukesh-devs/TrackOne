@@ -1,13 +1,13 @@
 package com.dev.trackone.feature.credential.presentation.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,40 +16,46 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.dev.trackone.core.ui.component.TrackOneEmptyState
-import com.dev.trackone.core.ui.component.TrackOneLoadingState
-import com.dev.trackone.core.ui.component.TrackOneScreenHeader
-import com.dev.trackone.core.ui.theme.Dimens
-import com.dev.trackone.core.ui.theme.WarningAmber
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.LetterAvatar
+import com.dev.trackone.core.ui.soft.MiniStatTile
+import com.dev.trackone.core.ui.soft.PillTabs
+import com.dev.trackone.core.ui.soft.SectionHeader
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftSearchField
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.ToneChip
 import com.dev.trackone.feature.credential.domain.model.CredentialItem
 import com.dev.trackone.feature.credential.presentation.CredentialUiState
 
+private val Gutter = Modifier.padding(horizontal = 20.dp)
+
 /**
  * Credential home — self-contained (own header), matching the Expiry and
- * Expense modules: header, persistent search, category pills, and a list of
- * services grouped by title.
+ * Expense modules: header, persistent search, category pills, a quick health
+ * check, and a list of services grouped by title.
  */
 @Composable
 fun CredentialHomeScreen(
@@ -59,6 +65,9 @@ fun CredentialHomeScreen(
     onGroupClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val p = SoftTheme.palette
+    val focusManager = LocalFocusManager.current
+
     // Group accounts by service name; a service may hold several logins.
     val groups = remember(uiState.items) {
         uiState.items
@@ -66,58 +75,135 @@ fun CredentialHomeScreen(
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             .map { (title, items) -> title to items }
     }
+    val weakCount = remember(uiState.items) {
+        uiState.items.count { it.password.isNotBlank() && isWeakPassword(it.password) }
+    }
+    val filtering = uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        TrackOneScreenHeader(
-            title = "Credential Manager",
-            subtitle = "${uiState.items.size} saved ${if (uiState.items.size == 1) "account" else "accounts"}",
-            icon = Icons.Default.VpnKey,
-        )
+        item {
+            SoftTopBar(
+                title = "Credential Manager",
+                subtitle = "${uiState.items.size} saved ${if (uiState.items.size == 1) "account" else "accounts"}",
+                leading = {
+                    IconTile(
+                        icon = Icons.Rounded.VpnKey,
+                        tint = p.onForest,
+                        background = p.forest,
+                        size = 46.dp,
+                        iconSize = 22.dp,
+                    )
+                },
+            )
+        }
 
-        SearchField(query = uiState.searchQuery, onQueryChange = onSearchQueryChange)
+        item {
+            SoftSearchField(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = "Search accounts…",
+                onSearchDone = { focusManager.clearFocus() },
+                modifier = Gutter,
+            )
+        }
 
         if (uiState.categories.isNotEmpty()) {
-            CategoryPills(
-                categories = uiState.categories,
-                selected = uiState.selectedCategory,
-                onSelect = onCategoryFilterChange,
-            )
+            item {
+                PillTabs(
+                    options = listOf<String?>(null) + uiState.categories,
+                    selected = uiState.selectedCategory,
+                    label = { it ?: "All" },
+                    // Tapping the active category again clears the filter.
+                    onSelect = { category ->
+                        onCategoryFilterChange(if (category == uiState.selectedCategory) null else category)
+                    },
+                    fillWidth = false,
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                )
+            }
         }
 
         when {
-            uiState.isLoading -> TrackOneLoadingState(message = "Loading credentials…")
+            uiState.isLoading -> item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = p.forest)
+                }
+            }
 
-            groups.isEmpty() && uiState.searchQuery.isBlank() && uiState.selectedCategory == null ->
-                TrackOneEmptyState(
-                    icon = Icons.Default.VpnKey,
-                    title = "No credentials saved",
-                    subtitle = "Tap + to securely store your first account",
-                )
+            groups.isEmpty() -> item {
+                SoftCard(modifier = Gutter.fillMaxWidth()) {
+                    if (filtering) {
+                        SoftEmptyState(
+                            icon = Icons.Rounded.SearchOff,
+                            title = "No matches",
+                            subtitle = "Nothing matches the current search or filter.",
+                        )
+                    } else {
+                        SoftEmptyState(
+                            icon = Icons.Rounded.VpnKey,
+                            title = "No credentials saved",
+                            subtitle = "Tap + to securely store your first account.",
+                        )
+                    }
+                }
+            }
 
-            groups.isEmpty() -> TrackOneEmptyState(
-                icon = Icons.Default.SearchOff,
-                title = "No matches",
-                subtitle = "Nothing matches the current search or filter",
-            )
+            else -> {
+                item {
+                    Row(
+                        modifier = Gutter
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MiniStatTile(
+                            icon = Icons.Rounded.Key,
+                            value = uiState.items.size.toString(),
+                            label = "Accounts",
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        MiniStatTile(
+                            icon = Icons.Rounded.Star,
+                            value = uiState.favoriteItems.size.toString(),
+                            label = "Favourites",
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        MiniStatTile(
+                            icon = Icons.Rounded.Lock,
+                            value = weakCount.toString(),
+                            label = "Weak",
+                            highlighted = weakCount > 0,
+                            valueColor = if (weakCount > 0) p.negative else p.textPrimary,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
 
-            else -> LazyColumn(
-                contentPadding = PaddingValues(
-                    start = Dimens.ScreenPadding,
-                    end = Dimens.ScreenPadding,
-                    top = Dimens.SpacingSm,
-                    bottom = 140.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(Dimens.SpacingMd),
-            ) {
+                item {
+                    SectionHeader(
+                        title = if (filtering) "Results" else "All accounts",
+                        modifier = Gutter.padding(top = 4.dp),
+                    )
+                }
+
                 items(items = groups, key = { it.first }) { (title, items) ->
-                    CredentialGroupCard(
+                    CredentialGroupRow(
                         title = title,
                         items = items,
-                        onClick = { onGroupClick(title) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            onGroupClick(title)
+                        },
+                        modifier = Gutter.animateItem(),
                     )
                 }
             }
@@ -125,116 +211,16 @@ fun CredentialHomeScreen(
     }
 }
 
-// ── Search ────────────────────────────────────────────────────────────────────
+// ── Group row ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpacingSm),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Dimens.CardPadding, vertical = Dimens.SpacingXs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(Dimens.IconSizeSm),
-            )
-            Spacer(modifier = Modifier.width(Dimens.SpacingMd))
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = "Search accounts…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                androidx.compose.foundation.text.BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Clear search",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ── Category pills ────────────────────────────────────────────────────────────
-
-@Composable
-private fun CategoryPills(
-    categories: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpacingSm),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.SpacingSm),
-    ) {
-        Pill(label = "All", isSelected = selected == null, onClick = { onSelect(null) })
-        categories.forEach { category ->
-            Pill(
-                label = category,
-                isSelected = selected == category,
-                onClick = { onSelect(if (selected == category) null else category) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun Pill(label: String, isSelected: Boolean, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.extraLarge,
-        color = if (isSelected) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isSelected) accent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Dimens.CardPadding, vertical = Dimens.SpacingSm),
-        )
-    }
-}
-
-// ── Group card ────────────────────────────────────────────────────────────────
-
-@Composable
-private fun CredentialGroupCard(
+private fun CredentialGroupRow(
     title: String,
     items: List<CredentialItem>,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val p = SoftTheme.palette
     val first = items.first()
     val hasFavorite = items.any { it.isFavorite }
     val subtitle = when {
@@ -245,32 +231,15 @@ private fun CredentialGroupCard(
         else -> "1 account"
     }
 
-    Surface(
+    SoftCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = p.tile,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = Dimens.ElevationTonal,
-        shadowElevation = Dimens.ElevationListItem,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Dimens.CardPadding, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(Dimens.AvatarSizeMd + 4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = title.trim().take(1).uppercase().ifBlank { "?" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LetterAvatar(name = title)
 
             Spacer(modifier = Modifier.width(14.dp))
 
@@ -278,18 +247,18 @@ private fun CredentialGroupCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = p.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (hasFavorite) {
-                        Spacer(modifier = Modifier.width(Dimens.SpacingXs))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Icon(
-                            imageVector = Icons.Default.Star,
+                            imageVector = Icons.Rounded.Star,
                             contentDescription = "Favourite",
-                            tint = WarningAmber,
+                            tint = p.peach,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -298,16 +267,25 @@ private fun CredentialGroupCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = p.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (first.category.isNotBlank() && items.size == 1) {
+                Spacer(modifier = Modifier.width(8.dp))
+                ToneChip(text = first.category, tone = ChipTone.Neutral)
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            IconTile(
+                icon = Icons.Rounded.ChevronRight,
+                tint = p.textSecondary,
+                background = p.track,
+                size = 32.dp,
+                iconSize = 20.dp,
             )
         }
     }

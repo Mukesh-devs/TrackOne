@@ -20,10 +20,8 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -42,17 +39,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.dev.trackone.feature.expense.presentation.ExpenseViewModel
-import com.dev.trackone.feature.expense.presentation.components.ExpenseBackdrop
-import com.dev.trackone.feature.expense.presentation.components.ExpenseFloatingNav
-import com.dev.trackone.feature.expense.presentation.components.ExpenseNavItem
-import com.dev.trackone.feature.expense.presentation.components.ExpenseTopBar
+import com.dev.trackone.core.ui.soft.SoftBackdrop
+import com.dev.trackone.core.ui.soft.SoftFloatingNav
+import com.dev.trackone.core.ui.soft.SoftNavItem
+import com.dev.trackone.core.ui.soft.SoftSectionLabel
+import com.dev.trackone.core.ui.soft.SoftTopBar
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseAddScreen
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseBreakdownDetailScreen
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseDetailScreen
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseHomeScreen
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseStatsScreen
 import com.dev.trackone.feature.expense.presentation.screen.ExpenseTransactionsScreen
-import com.dev.trackone.feature.expense.presentation.theme.ExpenseTheme
+import com.dev.trackone.core.ui.soft.SoftTheme
 import com.dev.trackone.feature.expense.sms.presentation.detected.DetectedTransactionsScreen
 import com.dev.trackone.feature.expense.sms.presentation.detected.DetectedTransactionsViewModel
 import com.dev.trackone.feature.expense.sms.presentation.settings.SmsDetectionSettingsCard
@@ -76,11 +74,11 @@ object ExpenseRoutes {
 }
 
 private val expenseTabs = listOf(
-    ExpenseNavItem("Home", Icons.Outlined.GridView, ExpenseRoutes.HOME),
-    ExpenseNavItem("Transactions", Icons.AutoMirrored.Outlined.ReceiptLong, ExpenseRoutes.TRANSACTIONS),
-    ExpenseNavItem("Add", Icons.Rounded.Add, ExpenseRoutes.ADD, accent = true),
-    ExpenseNavItem("Stats", Icons.Outlined.BarChart, ExpenseRoutes.STATS),
-    ExpenseNavItem("Settings", Icons.Outlined.Settings, ExpenseRoutes.SETTINGS),
+    SoftNavItem("Home", Icons.Outlined.GridView, ExpenseRoutes.HOME),
+    SoftNavItem("Transactions", Icons.AutoMirrored.Outlined.ReceiptLong, ExpenseRoutes.TRANSACTIONS),
+    SoftNavItem("Add", Icons.Rounded.Add, ExpenseRoutes.ADD, accent = true),
+    SoftNavItem("Stats", Icons.Outlined.BarChart, ExpenseRoutes.STATS),
+    SoftNavItem("Settings", Icons.Outlined.Settings, ExpenseRoutes.SETTINGS),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +120,7 @@ fun ExpenseNavigation(
 
     // The whole module — including dialogs and pickers opened from it — draws
     // with the expense palette and type.
-    ExpenseTheme {
+    SoftTheme {
         Box(modifier = modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
@@ -141,7 +139,7 @@ fun ExpenseNavigation(
                             modifier = Modifier.fillMaxSize(),
                             label = "expense_tabs",
                         ) { tab ->
-                            ExpenseBackdrop {
+                            SoftBackdrop {
                                 when (tab) {
                                     ExpenseRoutes.HOME -> ExpenseHomeScreen(
                                         uiState = uiState,
@@ -177,7 +175,7 @@ fun ExpenseNavigation(
                                     )
 
                                     ExpenseRoutes.ADD -> Column(modifier = Modifier.fillMaxSize()) {
-                                        ExpenseTopBar(title = "Add Transaction", subtitle = "New entry")
+                                        SoftTopBar(title = "Add Transaction", subtitle = "New entry")
                                         ExpenseAddScreen(
                                             formState = formState,
                                             onTitleChange = viewModel::updateFormTitle,
@@ -214,8 +212,11 @@ fun ExpenseNavigation(
                                             .fillMaxSize()
                                             .verticalScroll(rememberScrollState()),
                                     ) {
-                                        ExpenseTopBar(title = "Settings", subtitle = "Expense preferences")
-                                        SettingsSectionLabel("Automation")
+                                        SoftTopBar(title = "Settings", subtitle = "Expense preferences")
+                                        SoftSectionLabel(
+                                            text = "Automation",
+                                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp),
+                                        )
                                         SmsDetectionSettingsCard(
                                             modifier = Modifier.padding(horizontal = 20.dp),
                                         )
@@ -226,7 +227,7 @@ fun ExpenseNavigation(
                             }
                         }
 
-                        ExpenseFloatingNav(
+                        SoftFloatingNav(
                             items = expenseTabs,
                             selectedRoute = currentTab,
                             onSelect = { route ->
@@ -239,7 +240,7 @@ fun ExpenseNavigation(
                 }
 
                 composable(ExpenseRoutes.BREAKDOWN) {
-                    ExpenseBackdrop {
+                    SoftBackdrop {
                         uiState.spendingFilter?.let { filter ->
                             ExpenseBreakdownDetailScreen(
                                 filter = filter,
@@ -261,7 +262,7 @@ fun ExpenseNavigation(
                 }
 
                 composable(ExpenseRoutes.DETECTED) {
-                    ExpenseBackdrop {
+                    SoftBackdrop {
                         val detectedItems by detectedViewModel.items.collectAsStateWithLifecycle()
                         DetectedTransactionsScreen(
                             items = detectedItems,
@@ -273,7 +274,7 @@ fun ExpenseNavigation(
                 }
 
                 composable(ExpenseRoutes.DETAIL) {
-                    ExpenseBackdrop {
+                    SoftBackdrop {
                         uiState.selectedItem?.let { item ->
                             ExpenseDetailScreen(
                                 item = item,
@@ -296,9 +297,9 @@ fun ExpenseNavigation(
                 }
 
                 composable(ExpenseRoutes.EDIT) {
-                    ExpenseBackdrop {
+                    SoftBackdrop {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            ExpenseTopBar(
+                            SoftTopBar(
                                 title = "Edit Transaction",
                                 onBack = { navController.popBackStack() },
                             )
@@ -332,17 +333,4 @@ fun ExpenseNavigation(
             )
         }
     }
-}
-
-// ── Small pieces ──────────────────────────────────────────────────────────────
-
-@Composable
-private fun SettingsSectionLabel(text: String) {
-    Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        letterSpacing = 1.2.sp,
-        color = ExpenseTheme.palette.textTertiary,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 10.dp),
-    )
 }
