@@ -8,7 +8,7 @@ import com.dev.trackone.core.ui.soft.SoftTheme
 
 /**
  * A rough 0–4 strength score. Purely advisory — it never blocks saving; it
- * only colours the meter on the form and flags weak passwords on Home.
+ * only colours the meter on the form and the strength chip on each account.
  */
 internal fun passwordScore(password: String): Int {
     if (password.length < 4) return 0
@@ -19,9 +19,6 @@ internal fun passwordScore(password: String): Int {
     if (password.any { !it.isLetterOrDigit() }) score++
     return score.coerceIn(0, 4)
 }
-
-/** Weak enough to be worth replacing. */
-internal fun isWeakPassword(password: String): Boolean = passwordScore(password) <= 1
 
 internal fun strengthLabel(score: Int): String = when (score) {
     0, 1 -> "Weak"
