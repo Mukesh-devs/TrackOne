@@ -1,77 +1,65 @@
 package com.dev.trackone.feature.expiry.presentation.screen
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Store
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.DateUtils
 import com.dev.trackone.core.ui.component.TrackOneDatePicker
-import com.dev.trackone.core.ui.component.TrackOneTextField
-import com.dev.trackone.core.ui.theme.Dimens
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftDateField
+import com.dev.trackone.core.ui.soft.SoftExpandableCard
+import com.dev.trackone.core.ui.soft.SoftFieldLabel
+import com.dev.trackone.core.ui.soft.SoftTextField
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.ToneChip
 import com.dev.trackone.feature.expiry.presentation.ExpiryFormState
+import java.util.concurrent.TimeUnit
 
 /**
- * Modern, compact Add/Edit screen for expiry items.
+ * Add/Edit screen for expiry items.
  *
- * Design:
- * - Grouped into visual sections with cards
- * - Clickable date rows with calendar icons (tap to pick)
- * - Collapsible "Credentials" section with + toggle
- * - Clean, minimal vertical spacing
+ * Required fields (name, provider, both dates) sit up front; label, amount,
+ * notes and sign-in details fold away so the screen opens short. When editing,
+ * a folded section starts open if it already holds something.
  */
 @Composable
 fun ExpiryAddScreen(
@@ -90,304 +78,227 @@ fun ExpiryAddScreen(
     onSaveSuccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val p = SoftTheme.palette
     var showPurchasedDatePicker by remember { mutableStateOf(false) }
     var showExpiryDatePicker by remember { mutableStateOf(false) }
-    var showCredentials by remember { mutableStateOf(
-        formState.isEditing && (
-            formState.username.isNotBlank() ||
-            formState.email.isNotBlank() ||
-            formState.password.isNotBlank()
+    var passwordVisible by remember { mutableStateOf(false) }
+    var showCredentials by remember {
+        mutableStateOf(
+            formState.isEditing && (
+                formState.username.isNotBlank() ||
+                    formState.email.isNotBlank() ||
+                    formState.password.isNotBlank()
+                ),
         )
-    ) }
-    var showOptionalFields by remember { mutableStateOf(
-        formState.isEditing && (
-            formState.label.isNotBlank() ||
-            formState.amount.isNotBlank() ||
-            formState.notes.isNotBlank()
+    }
+    var showOptionalFields by remember {
+        mutableStateOf(
+            formState.isEditing && (
+                formState.label.isNotBlank() ||
+                    formState.amount.isNotBlank() ||
+                    formState.notes.isNotBlank()
+                ),
         )
-    ) }
+    }
 
     LaunchedEffect(formState.saveSuccess) {
-        if (formState.saveSuccess) {
-            onSaveSuccess()
-        }
+        if (formState.saveSuccess) onSaveSuccess()
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.SpacingLg, vertical = Dimens.SpacingSm)
-            .imePadding(),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // =====================================================================
-        // Section 1: Basic Info (Required)
-        // =====================================================================
-        SectionCard {
-            SectionLabel("Basic Information")
-
-            Spacer(modifier = Modifier.height(Dimens.SpacingSm))
-
-            TrackOneTextField(
+        // ── What it is ──────────────────────────────────────────────────────
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Name", hint = "Required")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
                 value = formState.name,
                 onValueChange = onNameChange,
-                label = "Name *",
-                placeholder = "e.g., Netflix, Amazon Prime",
-                leadingIcon = Icons.Default.Title,
-                isError = formState.nameError != null,
-                errorMessage = formState.nameError,
+                placeholder = "e.g., Netflix Premium",
+                leadingIcon = Icons.Rounded.EditNote,
+                error = formState.nameError,
             )
 
-            Spacer(modifier = Modifier.height(Dimens.SpacingSm))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            TrackOneTextField(
+            SoftFieldLabel("Provider", hint = "Required")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
                 value = formState.provider,
                 onValueChange = onProviderChange,
-                label = "Provider *",
                 placeholder = "e.g., Netflix, Adobe, GoDaddy",
-                leadingIcon = Icons.Default.Store,
-                isError = formState.providerError != null,
-                errorMessage = formState.providerError,
+                leadingIcon = Icons.Rounded.Storefront,
+                error = formState.providerError,
             )
         }
 
-        Spacer(modifier = Modifier.height(Dimens.SpacingMd))
+        // ── When ────────────────────────────────────────────────────────────
+        SoftCard(modifier = Modifier.fillMaxWidth()) {
+            SoftFieldLabel("Purchased on", hint = "Required")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftDateField(
+                text = formState.purchasedDate?.let { DateUtils.formatDate(it, "EEE, dd MMM yyyy") },
+                placeholder = "Pick a date",
+                icon = Icons.Rounded.EventAvailable,
+                error = formState.purchasedDateError,
+                onClick = { showPurchasedDatePicker = true },
+            )
 
-        // =====================================================================
-        // Section 2: Dates (Required) — Clickable rows
-        // =====================================================================
-        SectionCard {
-            SectionLabel("Dates")
+            Spacer(modifier = Modifier.height(18.dp))
 
-            Spacer(modifier = Modifier.height(Dimens.SpacingSm))
+            SoftFieldLabel("Expires on", hint = "Required")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftDateField(
+                text = formState.expiryDate?.let { DateUtils.formatDate(it, "EEE, dd MMM yyyy") },
+                placeholder = "Pick a date",
+                icon = Icons.Rounded.EventBusy,
+                error = formState.expiryDateError,
+                onClick = { showExpiryDatePicker = true },
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpacingMd),
-            ) {
-                // Purchased Date
-                DatePickerRow(
-                    label = "Purchased *",
-                    dateText = formState.purchasedDate?.let { DateUtils.formatDate(it) },
-                    placeholder = "Select",
-                    isError = formState.purchasedDateError != null,
-                    errorMessage = formState.purchasedDateError,
-                    onClick = { showPurchasedDatePicker = true },
-                    modifier = Modifier.weight(1f),
-                )
-
-                // Expiry Date
-                DatePickerRow(
-                    label = "Expiry *",
-                    dateText = formState.expiryDate?.let { DateUtils.formatDate(it) },
-                    placeholder = "Select",
-                    isError = formState.expiryDateError != null,
-                    errorMessage = formState.expiryDateError,
-                    onClick = { showExpiryDatePicker = true },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.SpacingMd))
-
-        // =====================================================================
-        // Section 3: Optional Fields (Label, Amount, Notes) — Collapsible
-        // =====================================================================
-        SectionCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable { showOptionalFields = !showOptionalFields }
-                    .padding(vertical = Dimens.SpacingXs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (showOptionalFields) Icons.Default.Remove else Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+            // Reading the term back catches a swapped pair of dates before save.
+            val purchased = formState.purchasedDate
+            val expiry = formState.expiryDate
+            if (purchased != null && expiry != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                val termDays = TimeUnit.MILLISECONDS.toDays(expiry - purchased)
+                if (termDays >= 0) {
+                    ToneChip(
+                        text = if (termDays == 1L) "Valid for 1 day" else "Valid for $termDays days",
+                        tone = ChipTone.Positive,
                     )
-                    Spacer(modifier = Modifier.width(Dimens.SpacingSm))
-                    Text(
-                        text = "Additional Details",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Icon(
-                    imageVector = if (showOptionalFields) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = showOptionalFields,
-                enter = expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    )
-                ) + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.SpacingSm),
-                ) {
-                    Spacer(modifier = Modifier.height(Dimens.SpacingXs))
-
-                    TrackOneTextField(
-                        value = formState.label,
-                        onValueChange = onLabelChange,
-                        label = "Label",
-                        placeholder = "e.g., Personal, Family, Office",
-                        leadingIcon = Icons.AutoMirrored.Filled.Label,
-                    )
-
-                    TrackOneTextField(
-                        value = formState.amount,
-                        onValueChange = onAmountChange,
-                        label = "Amount",
-                        placeholder = "0.00",
-                        leadingIcon = Icons.Default.Payment,
-                        keyboardType = KeyboardType.Decimal,
-                    )
-
-                    TrackOneTextField(
-                        value = formState.notes,
-                        onValueChange = onNotesChange,
-                        label = "Notes",
-                        placeholder = "Any additional notes...",
-                        leadingIcon = Icons.Default.Description,
-                        singleLine = false,
-                        maxLines = 3,
-                    )
+                } else {
+                    ToneChip(text = "Expiry is before the purchase date", tone = ChipTone.Negative)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(Dimens.SpacingMd))
-
-        // =====================================================================
-        // Section 4: Credentials (Optional) — Collapsible
-        // =====================================================================
-        SectionCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable { showCredentials = !showCredentials }
-                    .padding(vertical = Dimens.SpacingXs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (showCredentials) Icons.Default.Remove else Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(Dimens.SpacingSm))
-                    Text(
-                        text = "Credentials",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                }
-                Icon(
-                    imageVector = if (showCredentials) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = showCredentials,
-                enter = expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    )
-                ) + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.SpacingSm),
-                ) {
-                    Spacer(modifier = Modifier.height(Dimens.SpacingXs))
-
-                    TrackOneTextField(
-                        value = formState.username,
-                        onValueChange = onUsernameChange,
-                        label = "Username",
-                        leadingIcon = Icons.Default.Person,
-                    )
-
-                    TrackOneTextField(
-                        value = formState.email,
-                        onValueChange = onEmailChange,
-                        label = "Email",
-                        leadingIcon = Icons.Default.Email,
-                        keyboardType = KeyboardType.Email,
-                    )
-
-                    TrackOneTextField(
-                        value = formState.password,
-                        onValueChange = onPasswordChange,
-                        label = "Password",
-                        leadingIcon = Icons.Default.Lock,
-                        imeAction = ImeAction.Done,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(Dimens.SpacingXl))
-
-        // =====================================================================
-        // Save Button
-        // =====================================================================
-        Button(
-            onClick = onSave,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            enabled = !formState.isSaving,
-            shape = MaterialTheme.shapes.large,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-            ),
+        // ── Optional ────────────────────────────────────────────────────────
+        SoftExpandableCard(
+            title = "Additional details",
+            subtitle = "Label, amount and notes",
+            icon = Icons.Rounded.Tune,
+            expanded = showOptionalFields,
+            onToggle = { showOptionalFields = !showOptionalFields },
         ) {
-            Text(
-                text = if (formState.isSaving) "Saving..." else if (formState.isEditing) "Update" else "Save",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+            SoftFieldLabel("Label")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.label,
+                onValueChange = onLabelChange,
+                placeholder = "e.g., Personal, Family, Office",
+                leadingIcon = Icons.AutoMirrored.Rounded.Label,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoftFieldLabel("Amount")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.amount,
+                onValueChange = onAmountChange,
+                placeholder = "0.00",
+                leadingIcon = Icons.Rounded.Payments,
+                keyboardType = KeyboardType.Decimal,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoftFieldLabel("Notes")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.notes,
+                onValueChange = onNotesChange,
+                placeholder = "Any additional notes…",
+                leadingIcon = Icons.AutoMirrored.Rounded.Notes,
+                singleLine = false,
+                minLines = 3,
+                imeAction = ImeAction.Default,
             )
         }
 
-        Spacer(modifier = Modifier.height(100.dp))
+        SoftExpandableCard(
+            title = "Sign-in details",
+            subtitle = "Username, email and password",
+            icon = Icons.Rounded.Key,
+            expanded = showCredentials,
+            onToggle = { showCredentials = !showCredentials },
+        ) {
+            SoftFieldLabel("Username")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.username,
+                onValueChange = onUsernameChange,
+                placeholder = "Your login name",
+                leadingIcon = Icons.Rounded.Person,
+                capitalization = KeyboardCapitalization.None,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoftFieldLabel("Email")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.email,
+                onValueChange = onEmailChange,
+                placeholder = "you@example.com",
+                leadingIcon = Icons.Rounded.AlternateEmail,
+                keyboardType = KeyboardType.Email,
+                capitalization = KeyboardCapitalization.None,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoftFieldLabel("Password")
+            Spacer(modifier = Modifier.height(10.dp))
+            SoftTextField(
+                value = formState.password,
+                onValueChange = onPasswordChange,
+                placeholder = "Password",
+                leadingIcon = Icons.Rounded.Lock,
+                keyboardType = KeyboardType.Password,
+                capitalization = KeyboardCapitalization.None,
+                imeAction = ImeAction.Done,
+                visualTransformation = if (passwordVisible) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailing = {
+                    CircleIconButton(
+                        icon = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                        onClick = { passwordVisible = !passwordVisible },
+                        size = 42.dp,
+                        iconSize = 20.dp,
+                        containerColor = p.track,
+                        contentColor = p.textSecondary,
+                        elevated = false,
+                    )
+                },
+            )
+        }
+
+        PrimaryPillButton(
+            text = when {
+                formState.isSaving -> "Saving…"
+                formState.isEditing -> "Update item"
+                else -> "Save item"
+            },
+            onClick = onSave,
+            icon = Icons.Rounded.Check,
+            loading = formState.isSaving,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        // Clears the floating navigation.
+        Spacer(modifier = Modifier.height(110.dp))
     }
 
-    // Date pickers
     if (showPurchasedDatePicker) {
         TrackOneDatePicker(
             onDateSelected = { onPurchasedDateChange(it) },
             onDismiss = { showPurchasedDatePicker = false },
             initialDate = formState.purchasedDate,
-            title = "Select Purchase Date",
+            title = "Purchase date",
         )
     }
 
@@ -396,117 +307,7 @@ fun ExpiryAddScreen(
             onDateSelected = { onExpiryDateChange(it) },
             onDismiss = { showExpiryDatePicker = false },
             initialDate = formState.expiryDate,
-            title = "Select Expiry Date",
+            title = "Expiry date",
         )
-    }
-}
-
-// =============================================================================
-// Reusable sub-components
-// =============================================================================
-
-/**
- * A card wrapper for form sections.
- */
-@Composable
-private fun SectionCard(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(Dimens.SpacingLg),
-        ) {
-            content()
-        }
-    }
-}
-
-/**
- * A small section header label.
- */
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/**
- * A clickable row that opens a date picker.
- * Shows a calendar icon, label, and selected date (or placeholder).
- */
-@Composable
-private fun DatePickerRow(
-    label: String,
-    dateText: String?,
-    placeholder: String,
-    isError: Boolean,
-    errorMessage: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClick = onClick)
-                .padding(vertical = Dimens.SpacingMd),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Default.CalendarMonth,
-                contentDescription = null,
-                tint = if (isError) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(modifier = Modifier.width(Dimens.SpacingMd))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isError) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = dateText ?: placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (dateText != null) FontWeight.Medium else FontWeight.Normal,
-                    color = if (dateText != null) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    },
-                )
-            }
-        }
-
-        if (isError && errorMessage != null) {
-            Text(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 40.dp),
-            )
-        }
     }
 }
