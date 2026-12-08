@@ -1,12 +1,13 @@
 package com.dev.trackone.feature.expiry.presentation.screen
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,29 +17,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -46,32 +42,49 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.common.util.DateUtils
-import com.dev.trackone.core.ui.component.TrackOneEmptyState
-import com.dev.trackone.core.ui.component.TrackOneLoadingState
-import com.dev.trackone.core.ui.theme.ActiveGreen
-import com.dev.trackone.core.ui.theme.ExpiredRed
-import com.dev.trackone.core.ui.theme.WarningAmber
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.CircleIconButton
+import com.dev.trackone.core.ui.soft.ComparisonBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.LetterAvatar
+import com.dev.trackone.core.ui.soft.SegmentedTabs
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftSearchField
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.ToneChip
 import com.dev.trackone.feature.expiry.domain.model.ExpiryItem
 import com.dev.trackone.feature.expiry.presentation.ExpiryUiState
+import kotlin.math.roundToInt
 
-private const val SOON_THRESHOLD_DAYS = 30L
+private val Gutter = Modifier.padding(horizontal = 20.dp)
+
+/** Which slice of the list the tabs show. */
+private enum class ExpiryFilter(val label: String) {
+    ALL("All"),
+    SOON("Soon"),
+    EXPIRED("Expired"),
+}
 
 /**
  * Expiry home — a self-contained screen (own header, no shared app chrome):
- * title, search, and every item sorted soonest-first. Tap an item for its
- * detail; swipe an expired item left to trash it.
+ * search, the upcoming item, and every
+ * item sorted soonest-first. Tap an item for its detail; swipe an expired item
+ * left to trash it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,20 +95,33 @@ fun ExpiryHomeScreen(
     onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val p = SoftTheme.palette
     val now = System.currentTimeMillis()
     val query = uiState.searchQuery.trim()
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
+    var filter by rememberSaveable { mutableStateOf(ExpiryFilter.ALL) }
 
     // Trashed items are hidden from Home (they live in the Expired tab). The
     // sort puts whatever runs out first at the top and anything already expired
-    // at the bottom, which is what the old "Expiring Soon" pill was for.
-    val visible = remember(uiState.allItems, uiState.trashedIds, query) {
+    // at the bottom.
+    val tracked = remember(uiState.allItems, uiState.trashedIds) {
         uiState.allItems
             .filterNot { it.id in uiState.trashedIds }
-            .filter { query.isBlank() || it.matchesQuery(query) }
             .sortedWith(compareBy({ it.expiryDate < now }, { it.expiryDate }))
     }
+    val visible = remember(tracked, query, filter) {
+        tracked
+            .filter { query.isBlank() || it.matchesQuery(query) }
+            .filter {
+                when (filter) {
+                    ExpiryFilter.ALL -> true
+                    ExpiryFilter.SOON -> it.state(now) == ExpiryState.SOON || it.state(now) == ExpiryState.URGENT
+                    ExpiryFilter.EXPIRED -> it.state(now) == ExpiryState.EXPIRED
+                }
+            }
+    }
+    val nextUp = tracked.firstOrNull { it.expiryDate >= now }
 
     // Scrolling means the user has moved on from the search field. Without this
     // the caret keeps blinking and the keyboard stays up over the results until
@@ -104,269 +130,276 @@ fun ExpiryHomeScreen(
         if (listState.isScrollInProgress) focusManager.clearFocus()
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        ExpiryHeader()
+    // Opening a detail is one of the "moved on" moments too — otherwise the
+    // caret is still live on the way back.
+    val open: (ExpiryItem) -> Unit = {
+        focusManager.clearFocus()
+        onItemClick(it)
+    }
 
-        SearchRow(
-            query = uiState.searchQuery,
-            onQueryChange = onSearchQueryChange,
-            onSearchDone = { focusManager.clearFocus() },
-        )
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            SoftTopBar(
+                title = "Expiry Tracker",
+                subtitle = "Stay ahead of renewals",
+                leading = {
+                    IconTile(
+                        icon = Icons.Rounded.HourglassTop,
+                        tint = p.onForest,
+                        background = p.forest,
+                        size = 46.dp,
+                        iconSize = 22.dp,
+                    )
+                },
+            )
+        }
+
+        item {
+            SoftSearchField(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChange,
+                placeholder = "Search items…",
+                onSearchDone = { focusManager.clearFocus() },
+                modifier = Gutter,
+            )
+        }
 
         when {
-            uiState.isLoading -> TrackOneLoadingState(message = "Loading your items...")
-
-            uiState.allItems.isEmpty() -> TrackOneEmptyState(
-                icon = Icons.Default.Inbox,
-                title = "No expiry items yet",
-                subtitle = "Tap + to track your first subscription, membership, or bill",
-            )
-
-            visible.isEmpty() -> TrackOneEmptyState(
-                icon = Icons.Default.SearchOff,
-                title = "Nothing here",
-                subtitle = if (query.isNotBlank()) {
-                    "No items match \"$query\""
-                } else {
-                    "Everything you're tracking is in the Expired tab"
-                },
-            )
-
-            else -> LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 140.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(items = visible, key = { it.id }) { item ->
-                    // Opening a detail is one of the "moved on" moments too —
-                    // otherwise the caret is still live on the way back.
-                    val open = {
-                        focusManager.clearFocus()
-                        onItemClick(item)
-                    }
-                    if (item.expiryDate < now) {
-                        SwipeToTrash(onDelete = { onTrashItem(item) }) {
-                            ExpiryItemCard(item = item, now = now, onClick = open)
-                        }
-                    } else {
-                        ExpiryItemCard(item = item, now = now, onClick = open)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun ExpiryHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Timer,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(26.dp),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Expiry Tracker",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Track your items before they expire",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-// ── Search ────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun SearchRow(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearchDone: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = "Search items...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    // The results are already live as you type, so the IME key
-                    // has nothing to submit — it just puts the keyboard away.
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearchDone() }),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(
-                    // Clearing is "done searching", so it drops the caret too.
-                    onClick = { onQueryChange(""); onSearchDone() },
-                    modifier = Modifier.size(28.dp),
+            uiState.isLoading -> item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Clear search",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                    CircularProgressIndicator(color = p.forest)
+                }
+            }
+
+            tracked.isEmpty() -> item {
+                SoftCard(modifier = Gutter.fillMaxWidth()) {
+                    SoftEmptyState(
+                        icon = Icons.Rounded.Inbox,
+                        title = if (uiState.allItems.isEmpty()) "No expiry items yet" else "Nothing on Home",
+                        subtitle = if (uiState.allItems.isEmpty()) {
+                            "Tap + to track your first subscription, membership, or bill."
+                        } else {
+                            "Everything you're tracking is in the Expired tab."
+                        },
                     )
+                }
+            }
+
+            else -> {
+                // Stays put whichever tab is selected; hidden only while
+                // searching, or when nothing is left to expire.
+                if (nextUp != null && query.isBlank()) {
+                    item(key = "upcoming") {
+                        UpcomingCard(item = nextUp, now = now, onOpen = { open(nextUp) }, modifier = Gutter)
+                    }
+                }
+
+                item {
+                    SegmentedTabs(
+                        options = ExpiryFilter.entries,
+                        selected = filter,
+                        label = { it.label },
+                        onSelect = { filter = it },
+                        thumbColor = p.forest,
+                        selectedTextColor = p.onForest,
+                        modifier = Gutter,
+                    )
+                }
+
+                if (visible.isEmpty()) {
+                    item {
+                        SoftCard(modifier = Gutter.fillMaxWidth()) {
+                            SoftEmptyState(
+                                icon = Icons.Rounded.SearchOff,
+                                title = "Nothing here",
+                                subtitle = when {
+                                    query.isNotBlank() -> "No items match \"$query\"."
+                                    filter == ExpiryFilter.SOON -> "Nothing runs out in the next $SOON_DAYS days."
+                                    else -> "No expired items on Home."
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    items(items = visible, key = { it.id }) { item ->
+                        Box(modifier = Gutter.animateItem()) {
+                            if (item.expiryDate < now) {
+                                SwipeToTrash(onDelete = { onTrashItem(item) }) {
+                                    ExpiryRow(item = item, now = now, onClick = { open(item) })
+                                }
+                            } else {
+                                ExpiryRow(item = item, now = now, onClick = { open(item) })
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-// ── Item card ─────────────────────────────────────────────────────────────────
+// ── Upcoming ──────────────────────────────────────────────────────────────────
 
+/**
+ * The next item to run out. Kept compact — the name rides in the header and
+ * the term bar sits straight on the card — so the list below gets the room.
+ */
 @Composable
-fun ExpiryItemCard(
-    item: ExpiryItem,
-    now: Long,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun UpcomingCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val p = SoftTheme.palette
+    val state = item.state(now)
     val days = DateUtils.daysUntil(item.expiryDate)
-    val expired = item.expiryDate < now
-    val accent = when {
-        expired -> ExpiredRed
-        days <= 7 -> ExpiredRed
-        days <= SOON_THRESHOLD_DAYS -> WarningAmber
-        else -> ActiveGreen
-    }
+    val used = item.termUsed(now)
 
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 3.dp,
-        tonalElevation = 2.dp,
+    SoftCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Status stripe: green when active, red when expired
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(if (expired) ExpiredRed else ActiveGreen),
+            IconTile(
+                icon = Icons.Rounded.Event,
+                tint = p.textPrimary,
+                background = p.tile,
+                size = 42.dp,
+                iconSize = 20.dp,
             )
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.label.ifBlank { item.name },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (item.provider.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = item.provider,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "Expiry Date: ${DateUtils.formatDate(item.expiryDate)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                DaysLeftPill(days = days, expired = expired, accent = accent)
-
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Upcoming", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Text(
+                    text = listOf(item.displayName, item.provider)
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            CircleIconButton(
+                icon = Icons.Rounded.NorthEast,
+                contentDescription = "Open ${item.displayName}",
+                onClick = onOpen,
+                size = 42.dp,
+                iconSize = 18.dp,
+            )
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AutoSizeText(
+                text = if (days == 0L) "Today" else days.toString(),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                color = p.textPrimary,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (days != 0L) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (days == 1L) "day left" else "days left",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.textSecondary,
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            ToneChip(
+                text = DateUtils.formatDate(item.expiryDate, "dd MMM yyyy"),
+                tone = state.tone(),
+                filled = true,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ComparisonBar(
+            label = "Term used",
+            value = "${(used * 100).roundToInt()}%",
+            fraction = used,
+            color = if (state == ExpiryState.ACTIVE) p.mint else p.peach,
+        )
     }
 }
 
+// ── Item row ──────────────────────────────────────────────────────────────────
+
 @Composable
-private fun DaysLeftPill(days: Long, expired: Boolean, accent: Color) {
-    Surface(shape = RoundedCornerShape(10.dp), color = accent.copy(alpha = 0.14f)) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Schedule,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(14.dp),
+private fun ExpiryRow(item: ExpiryItem, now: Long, onClick: () -> Unit) {
+    val p = SoftTheme.palette
+    val state = item.state(now)
+    val used by animateFloatAsState(
+        targetValue = item.termUsed(now),
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
+        label = "term_used",
+    )
+
+    SoftCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = p.tile,
+        contentPadding = PaddingValues(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+        onClick = onClick,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LetterAvatar(name = item.provider.ifBlank { item.name })
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = listOf(item.provider, DateUtils.formatDate(item.expiryDate, "dd MMM yyyy"))
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            ToneChip(
+                text = item.daysLeftLabel(now),
+                tone = state.tone(),
+                icon = Icons.Rounded.Schedule,
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = when {
-                    expired -> "Expired"
-                    days == 0L -> "Today"
-                    days == 1L -> "1 Day Left"
-                    else -> "$days Days Left"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = accent,
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(p.track),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(used)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(
+                        when (state) {
+                            ExpiryState.ACTIVE -> p.mint
+                            ExpiryState.SOON -> p.peach
+                            else -> p.negative.copy(alpha = 0.7f)
+                        },
+                    ),
             )
         }
     }
@@ -377,11 +410,14 @@ private fun DaysLeftPill(days: Long, expired: Boolean, accent: Color) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToTrash(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val p = SoftTheme.palette
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
                 onDelete(); true
-            } else false
+            } else {
+                false
+            }
         },
     )
     SwipeToDismissBox(
@@ -390,7 +426,7 @@ private fun SwipeToTrash(onDelete: () -> Unit, content: @Composable () -> Unit) 
         backgroundContent = {
             val color by animateColorAsState(
                 targetValue = when (dismissState.targetValue) {
-                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                    SwipeToDismissBoxValue.EndToStart -> p.negativeSoft
                     else -> Color.Transparent
                 },
                 label = "trash_bg",
@@ -398,23 +434,23 @@ private fun SwipeToTrash(onDelete: () -> Unit, content: @Composable () -> Unit) 
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(color)
                     .padding(end = 24.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    imageVector = Icons.Rounded.DeleteOutline,
                     contentDescription = "Move to trash",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = p.negative,
+                    modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Trash",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = p.negative,
                 )
             }
         },

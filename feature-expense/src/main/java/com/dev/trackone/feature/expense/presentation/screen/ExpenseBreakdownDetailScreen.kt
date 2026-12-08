@@ -1,6 +1,8 @@
 package com.dev.trackone.feature.expense.presentation.screen
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,46 +18,50 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.dev.trackone.core.common.util.CurrencyUtils
 import com.dev.trackone.core.common.util.DateUtils
-import com.dev.trackone.core.ui.component.TrackOneEmptyState
-import com.dev.trackone.core.ui.theme.Dimens
 import com.dev.trackone.feature.expense.domain.model.ExpenseItem
 import com.dev.trackone.feature.expense.presentation.SpendingFilter
+import com.dev.trackone.core.ui.soft.AutoSizeText
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftEmptyState
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.ToneChip
+import com.dev.trackone.core.ui.soft.formatMoney
+import com.dev.trackone.core.ui.soft.SoftTheme
 import java.util.Calendar
+import kotlin.math.roundToInt
+
+private val Gutter = Modifier.padding(horizontal = 20.dp)
 
 /**
  * The transactions behind one slice of the statistics breakdown.
  *
- * Opened by tapping a legend row, so it inherits that slice's accent colour —
- * with the chart gone from the screen, the colour is what says which slice you
- * are looking at. [items] is already narrowed to the period the chart was
+ * Opened by tapping a ranked row, so it inherits that slice's accent colour and
+ * icon — with the chart gone from the screen, those are what say which slice
+ * you are looking at. [items] is already narrowed to the period the chart was
  * showing, so this only has to apply [filter] on top.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExpenseBreakdownDetailScreen(
     filter: SpendingFilter,
@@ -66,10 +72,12 @@ fun ExpenseBreakdownDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val p = SoftTheme.palette
     val matching = remember(items, filter) { items.filter(filter::matches) }
     val total = remember(matching) { matching.sumOf { it.amount } }
     val grouped = remember(matching) {
         matching
+            .sortedByDescending { it.date }
             .groupBy { DateUtils.getStartOfDay(it.date) }
             .toSortedMap(compareByDescending { it })
     }
@@ -81,121 +89,72 @@ fun ExpenseBreakdownDetailScreen(
     cal.add(Calendar.DAY_OF_YEAR, -1)
     val yesterdayStart = DateUtils.getStartOfDay(cal.timeInMillis)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 4.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            // Same dot as the chart legend, so the row you tapped and the screen
-            // you landed on read as the same thing.
-            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = filter.label,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = periodLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    Column(modifier = modifier.fillMaxSize()) {
+        SoftTopBar(
+            title = filter.label,
+            subtitle = periodLabel,
+            onBack = onBack,
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(
-                top = Dimens.SpacingMd,
-                bottom = Dimens.SpacingXxl +
-                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                top = 8.dp,
+                bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
                 SummaryCard(
+                    icon = filter.icon(),
                     total = total,
                     count = matching.size,
                     share = share,
                     periodLabel = periodLabel,
                     accent = accent,
-                    modifier = Modifier.padding(horizontal = Dimens.SpacingLg),
+                    modifier = Gutter,
                 )
-                Spacer(modifier = Modifier.height(Dimens.SpacingMd))
             }
 
             if (grouped.isEmpty()) {
                 item {
-                    TrackOneEmptyState(
-                        icon = Icons.Default.FilterList,
-                        title = "No transactions",
-                        subtitle = "Nothing spent on ${filter.label} in $periodLabel.",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = Dimens.SpacingXxl),
-                    )
+                    SoftCard(modifier = Gutter.fillMaxWidth()) {
+                        SoftEmptyState(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "No transactions",
+                            subtitle = "Nothing spent on ${filter.label} in $periodLabel.",
+                        )
+                    }
                 }
             } else {
                 grouped.forEach { (dayMillis, itemsForDay) ->
-                    stickyHeader(key = "header_$dayMillis") {
-                        val dateStr = when (dayMillis) {
-                            todayStart -> "Today, ${DateUtils.formatDate(dayMillis)}"
-                            yesterdayStart -> "Yesterday, ${DateUtils.formatDate(dayMillis)}"
-                            else -> DateUtils.formatDate(dayMillis)
-                        }
+                    item(key = "header_$dayMillis") {
                         Row(
-                            modifier = Modifier
+                            modifier = Gutter
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
-                                .padding(
-                                    horizontal = Dimens.SpacingLg,
-                                    vertical = Dimens.SpacingSm,
-                                ),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(top = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = dateStr,
+                                text = dayHeaderLabel(dayMillis, todayStart, yesterdayStart),
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = p.textPrimary,
+                                modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = CurrencyUtils.formatAmount(itemsForDay.sumOf { it.amount }),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = formatMoney(itemsForDay.sumOf { it.amount }),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.textSecondary,
                             )
                         }
                     }
-
-                    items(items = itemsForDay, key = { it.id }) { item ->
-                        ExpenseListItem(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            modifier = Modifier.padding(
-                                horizontal = Dimens.SpacingLg,
-                                vertical = 4.dp,
-                            ),
+                    item(key = "group_$dayMillis") {
+                        TransactionGroupCard(
+                            items = itemsForDay,
+                            onItemClick = onItemClick,
+                            modifier = Gutter,
                         )
                     }
-
-                    item { Spacer(modifier = Modifier.height(Dimens.SpacingMd)) }
                 }
             }
         }
@@ -204,6 +163,7 @@ fun ExpenseBreakdownDetailScreen(
 
 @Composable
 private fun SummaryCard(
+    icon: ImageVector,
     total: Double,
     count: Int,
     share: Float,
@@ -211,61 +171,74 @@ private fun SummaryCard(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val p = SoftTheme.palette
+    val animatedShare by animateFloatAsState(
+        targetValue = share.coerceIn(0f, 1f),
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
+        label = "share_bar",
+    )
+
+    SoftCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = accent.copy(alpha = 0.10f),
+        brush = Brush.linearGradient(listOf(accent.copy(alpha = if (p.isDark) 0.22f else 0.18f), p.card)),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "Total spent",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                icon = icon,
+                tint = accent,
+                background = p.tile,
+                size = 46.dp,
+                iconSize = 22.dp,
+                shape = RoundedCornerShape(16.dp),
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = CurrencyUtils.formatAmount(total),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.20f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(share.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(accent),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Total spent", style = MaterialTheme.typography.bodyMedium, color = p.textSecondary)
                 Text(
                     text = if (count == 1) "1 transaction" else "$count transactions",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "${(share * 100).toInt()}% of $periodLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accent,
+                    color = p.textTertiary,
                 )
             }
+            ToneChip(
+                text = "${(share * 100).roundToInt()}% of total",
+                tone = ChipTone.Neutral,
+                filled = true,
+            )
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        AutoSizeText(
+            text = formatMoney(total),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = p.textPrimary,
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(CircleShape)
+                .background(p.track),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedShare)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(accent),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Share of all spending in $periodLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.textSecondary,
+        )
     }
 }

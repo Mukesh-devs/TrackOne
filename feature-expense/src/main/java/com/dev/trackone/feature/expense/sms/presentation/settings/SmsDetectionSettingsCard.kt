@@ -10,23 +10,20 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,10 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,6 +43,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dev.trackone.core.ui.theme.Dimens
 import com.dev.trackone.feature.expense.R
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.IconTile
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.softSwitchColors
 
 /**
  * The "Auto-detect bank transactions" switch, off by default.
@@ -61,6 +60,7 @@ fun SmsDetectionSettingsCard(
     viewModel: SmsDetectionSettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val p = SoftTheme.palette
     val isEnabled by viewModel.isEnabled.collectAsStateWithLifecycle()
     var showDisclosure by rememberSaveable { mutableStateOf(false) }
     // Android will no longer show the prompt: "don't ask again", or blocked as
@@ -88,45 +88,33 @@ fun SmsDetectionSettingsCard(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Surface(
+        SoftCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = Dimens.ElevationTonal,
-            shadowElevation = Dimens.ElevationListItem,
+            contentPadding = PaddingValues(16.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(Dimens.CardPadding),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Sms,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Dimens.IconSizeMd),
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(
+                    icon = Icons.Rounded.Sms,
+                    tint = p.forest,
+                    background = p.mintSoft,
+                    size = 48.dp,
+                    iconSize = 22.dp,
+                    shape = RoundedCornerShape(16.dp),
+                )
 
-                Spacer(modifier = Modifier.width(Dimens.SpacingLg))
+                Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.sms_detection_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = p.textPrimary,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.sms_detection_summary),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = p.textSecondary,
                     )
                 }
 
@@ -137,6 +125,7 @@ fun SmsDetectionSettingsCard(
                     onCheckedChange = { checked ->
                         if (checked) showDisclosure = true else viewModel.disable()
                     },
+                    colors = softSwitchColors(),
                 )
             }
         }
@@ -159,7 +148,11 @@ fun SmsDetectionSettingsCard(
                 )
             }
             TextButton(onClick = { context.openAppSettings() }) {
-                Text(stringResource(R.string.sms_open_app_settings))
+                Text(
+                    text = stringResource(R.string.sms_open_app_settings),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = p.forest,
+                )
             }
         }
     }
@@ -167,7 +160,7 @@ fun SmsDetectionSettingsCard(
     if (showDisclosure) {
         AlertDialog(
             onDismissRequest = { showDisclosure = false },
-            icon = { Icon(Icons.Default.Sms, contentDescription = null) },
+            icon = { Icon(Icons.Rounded.Sms, contentDescription = null, tint = p.forest) },
             title = { Text(stringResource(R.string.sms_disclosure_title)) },
             text = { Text(stringResource(R.string.sms_disclosure_body)) },
             confirmButton = {
@@ -178,11 +171,11 @@ fun SmsDetectionSettingsCard(
                     } else {
                         permissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
                     }
-                }) { Text(stringResource(R.string.sms_disclosure_continue)) }
+                }) { Text(stringResource(R.string.sms_disclosure_continue), color = p.forest) }
             },
             dismissButton = {
                 TextButton(onClick = { showDisclosure = false }) {
-                    Text(stringResource(R.string.sms_disclosure_not_now))
+                    Text(stringResource(R.string.sms_disclosure_not_now), color = p.textSecondary)
                 }
             },
         )
