@@ -6,24 +6,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,9 +36,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.dev.trackone.core.ui.component.FloatingNavItem
-import com.dev.trackone.core.ui.component.TrackOneFloatingNav
-import com.dev.trackone.core.ui.theme.Dimens
+import com.dev.trackone.core.ui.soft.SoftBackdrop
+import com.dev.trackone.core.ui.soft.SoftFloatingNav
+import com.dev.trackone.core.ui.soft.SoftNavItem
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.SoftTopBar
 import com.dev.trackone.feature.credential.presentation.CredentialViewModel
 import com.dev.trackone.feature.credential.presentation.screen.CredentialAddScreen
 import com.dev.trackone.feature.credential.presentation.screen.CredentialDetailsScreen
@@ -69,9 +64,9 @@ object CredentialRoutes {
 }
 
 private val credentialTabs = listOf(
-    FloatingNavItem("Home", Icons.Default.Home, CredentialRoutes.HOME),
-    FloatingNavItem("Add", Icons.Default.Add, CredentialRoutes.ADD, emphasized = true),
-    FloatingNavItem("Settings", Icons.Default.Settings, CredentialRoutes.SETTINGS),
+    SoftNavItem("Home", Icons.Outlined.GridView, CredentialRoutes.HOME),
+    SoftNavItem("Add", Icons.Rounded.Add, CredentialRoutes.ADD, accent = true),
+    SoftNavItem("Settings", Icons.Outlined.Settings, CredentialRoutes.SETTINGS),
 )
 
 /**
@@ -111,8 +106,10 @@ fun CredentialNavigation(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    // The whole module — including dialogs opened from it — draws with the
+    // shared soft palette and type.
+    SoftTheme {
+        Box(modifier = modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = CredentialRoutes.MAIN,
@@ -130,11 +127,7 @@ fun CredentialNavigation(
                             modifier = Modifier.fillMaxSize(),
                             label = "credential_tabs",
                         ) { tab ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background),
-                            ) {
+                            SoftBackdrop {
                                 when (tab) {
                                     CredentialRoutes.HOME -> CredentialHomeScreen(
                                         uiState = uiState,
@@ -146,9 +139,10 @@ fun CredentialNavigation(
                                     )
 
                                     CredentialRoutes.ADD -> Column(modifier = Modifier.fillMaxSize()) {
-                                        ScreenTitle("Add Credential")
+                                        SoftTopBar(title = "Add Credential", subtitle = "Store an account securely")
                                         CredentialAddScreen(
                                             formState = formState,
+                                            suggestedCategories = uiState.categories,
                                             onTitleChange = viewModel::updateFormTitle,
                                             onUsernameChange = viewModel::updateFormUsername,
                                             onEmailChange = viewModel::updateFormEmail,
@@ -176,7 +170,7 @@ fun CredentialNavigation(
                             }
                         }
 
-                        TrackOneFloatingNav(
+                        SoftFloatingNav(
                             items = credentialTabs,
                             selectedRoute = currentTab,
                             onSelect = { route ->
@@ -195,42 +189,50 @@ fun CredentialNavigation(
                     val encoded = backStackEntry.arguments?.getString("title") ?: ""
                     val groupTitle = URLDecoder.decode(encoded, StandardCharsets.UTF_8.toString())
 
-                    CredentialDetailsScreen(
-                        groupTitle = groupTitle,
-                        uiState = uiState,
-                        onBack = { navController.popBackStack() },
-                        onEditItem = { item ->
-                            viewModel.initEditForm(item)
-                            navController.navigate(CredentialRoutes.EDIT)
-                        },
-                        onDeleteItem = { item ->
-                            viewModel.deleteItem(item)
-                            showMessage("Deleted \"${item.title}\"")
-                        },
-                        onCopied = ::showMessage,
-                    )
+                    SoftBackdrop {
+                        CredentialDetailsScreen(
+                            groupTitle = groupTitle,
+                            uiState = uiState,
+                            onBack = { navController.popBackStack() },
+                            onEditItem = { item ->
+                                viewModel.initEditForm(item)
+                                navController.navigate(CredentialRoutes.EDIT)
+                            },
+                            onDeleteItem = { item ->
+                                viewModel.deleteItem(item)
+                                showMessage("Deleted \"${item.title}\"")
+                            },
+                            onCopied = ::showMessage,
+                        )
+                    }
                 }
 
                 composable(CredentialRoutes.EDIT) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        ScreenTitle("Edit Credential")
-                        CredentialAddScreen(
-                            formState = formState,
-                            onTitleChange = viewModel::updateFormTitle,
-                            onUsernameChange = viewModel::updateFormUsername,
-                            onEmailChange = viewModel::updateFormEmail,
-                            onPasswordChange = viewModel::updateFormPassword,
-                            onUrlChange = viewModel::updateFormUrl,
-                            onCategoryChange = viewModel::updateFormCategory,
-                            onNotesChange = viewModel::updateFormNotes,
-                            onFavoriteChange = viewModel::updateFormFavorite,
-                            onSave = viewModel::saveForm,
-                            onSaveSuccess = {
-                                viewModel.resetSaveSuccess()
-                                navController.popBackStack()
-                                showMessage("Credential updated")
-                            },
-                        )
+                    SoftBackdrop {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            SoftTopBar(
+                                title = "Edit Credential",
+                                onBack = { navController.popBackStack() },
+                            )
+                            CredentialAddScreen(
+                                formState = formState,
+                                suggestedCategories = uiState.categories,
+                                onTitleChange = viewModel::updateFormTitle,
+                                onUsernameChange = viewModel::updateFormUsername,
+                                onEmailChange = viewModel::updateFormEmail,
+                                onPasswordChange = viewModel::updateFormPassword,
+                                onUrlChange = viewModel::updateFormUrl,
+                                onCategoryChange = viewModel::updateFormCategory,
+                                onNotesChange = viewModel::updateFormNotes,
+                                onFavoriteChange = viewModel::updateFormFavorite,
+                                onSave = viewModel::saveForm,
+                                onSaveSuccess = {
+                                    viewModel.resetSaveSuccess()
+                                    navController.popBackStack()
+                                    showMessage("Credential updated")
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -245,23 +247,4 @@ fun CredentialNavigation(
             )
         }
     }
-}
-
-@Composable
-private fun ScreenTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(
-                start = Dimens.ScreenPadding,
-                end = Dimens.ScreenPadding,
-                top = Dimens.SpacingXl,
-                bottom = Dimens.SpacingMd,
-            ),
-    )
 }

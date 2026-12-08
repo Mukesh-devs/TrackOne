@@ -4,33 +4,32 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,15 +38,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.ui.component.TrackOneDeleteDialog
-import com.dev.trackone.core.ui.component.TrackOneSectionCard
-import com.dev.trackone.core.ui.component.TrackOneStatusPill
-import com.dev.trackone.core.ui.theme.Dimens
-import com.dev.trackone.core.ui.theme.WarningAmber
+import com.dev.trackone.core.ui.soft.ChipTone
+import com.dev.trackone.core.ui.soft.LetterAvatar
+import com.dev.trackone.core.ui.soft.PrimaryPillButton
+import com.dev.trackone.core.ui.soft.SoftCard
+import com.dev.trackone.core.ui.soft.SoftCopyField
+import com.dev.trackone.core.ui.soft.SoftTheme
+import com.dev.trackone.core.ui.soft.SoftTopBar
+import com.dev.trackone.core.ui.soft.ToneChip
 import com.dev.trackone.feature.credential.domain.model.CredentialItem
 import com.dev.trackone.feature.credential.presentation.CredentialUiState
 
@@ -70,43 +72,21 @@ fun CredentialDetailsScreen(
 
     val items = uiState.items.filter { it.title == groupTitle }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = Dimens.SpacingSm, vertical = Dimens.SpacingXs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Text(
-                text = groupTitle,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
+    Column(modifier = modifier.fillMaxSize()) {
+        SoftTopBar(
+            title = groupTitle,
+            subtitle = if (items.size == 1) "1 account" else "${items.size} accounts",
+            onBack = onBack,
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(
-                start = Dimens.ScreenPadding,
-                end = Dimens.ScreenPadding,
-                top = Dimens.SpacingSm,
-                bottom = 140.dp,
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
-            verticalArrangement = Arrangement.spacedBy(Dimens.SpacingLg),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 AccountCard(
@@ -119,6 +99,7 @@ fun CredentialDetailsScreen(
                         copyToClipboard(context, text, label)
                         onCopied("$label copied")
                     },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -144,218 +125,97 @@ private fun AccountCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    TrackOneSectionCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val p = SoftTheme.palette
+    val score = remember(item.password) { passwordScore(item.password) }
+
+    SoftCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LetterAvatar(name = item.title, size = 46.dp)
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (total > 1) "Account ${index + 1} of $total" else "Account",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = p.textPrimary,
                 )
-                if (item.category.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(Dimens.SpacingSm))
-                    TrackOneStatusPill(
-                        text = item.category,
-                        accent = MaterialTheme.colorScheme.primary,
-                    )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (item.category.isNotBlank()) {
+                        ToneChip(text = item.category, tone = ChipTone.Neutral)
+                    }
+                    if (item.password.isNotBlank()) {
+                        ToneChip(text = strengthLabel(score), tone = strengthTone(score))
+                    }
                 }
             }
             if (item.isFavorite) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = "Favourite",
-                    tint = WarningAmber,
-                    modifier = Modifier.size(Dimens.IconSizeSm),
-                )
+                ToneChip(text = "Favourite", icon = Icons.Rounded.Star, tone = ChipTone.Accent)
             }
         }
 
-        Spacer(modifier = Modifier.height(Dimens.SpacingLg))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        if (item.username.isNotBlank()) {
-            CopyableField("Username", item.username) { onCopy(item.username, "Username") }
-            Spacer(modifier = Modifier.height(Dimens.SpacingMd))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (item.username.isNotBlank()) {
+                SoftCopyField(Icons.Rounded.Person, "Username", item.username, onCopy = { onCopy(item.username, "Username") })
+            }
+            if (item.email.isNotBlank()) {
+                SoftCopyField(Icons.Rounded.AlternateEmail, "Email", item.email, onCopy = { onCopy(item.email, "Email") })
+            }
+            if (item.password.isNotBlank()) {
+                SoftCopyField(
+                    Icons.Rounded.Key,
+                    "Password",
+                    item.password,
+                    onCopy = { onCopy(item.password, "Password") },
+                    secret = true,
+                )
+            }
+            if (item.url.isNotBlank()) {
+                SoftCopyField(Icons.Rounded.Link, "Website", item.url, onCopy = { onCopy(item.url, "URL") })
+            }
         }
-        if (item.email.isNotBlank()) {
-            CopyableField("Email", item.email) { onCopy(item.email, "Email") }
-            Spacer(modifier = Modifier.height(Dimens.SpacingMd))
-        }
-        if (item.password.isNotBlank()) {
-            PasswordField(item.password) { onCopy(item.password, "Password") }
-            Spacer(modifier = Modifier.height(Dimens.SpacingMd))
-        }
-        if (item.url.isNotBlank()) {
-            CopyableField("Website", item.url) { onCopy(item.url, "URL") }
-            Spacer(modifier = Modifier.height(Dimens.SpacingMd))
-        }
+
         if (!item.notes.isNullOrBlank()) {
-            Text(
-                text = "Notes",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(Dimens.SpacingXs))
-            Text(
-                text = item.notes,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(Dimens.SpacingMd))
+            Spacer(modifier = Modifier.height(10.dp))
+            val shape = RoundedCornerShape(18.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(p.tile)
+                    .border(1.dp, p.cardBorder, shape)
+                    .padding(14.dp),
+            ) {
+                Text(text = "Notes", style = MaterialTheme.typography.labelMedium, color = p.textSecondary)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = item.notes, style = MaterialTheme.typography.bodyMedium, color = p.textPrimary)
+            }
         }
 
-        Spacer(modifier = Modifier.height(Dimens.SpacingXs))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpacingMd),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ActionButton(
-                text = "Edit",
-                icon = Icons.Default.Edit,
-                container = MaterialTheme.colorScheme.primaryContainer,
-                content = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.weight(1f),
-                onClick = onEdit,
-            )
-            ActionButton(
+            PrimaryPillButton(
                 text = "Delete",
-                icon = Icons.Default.Delete,
-                container = MaterialTheme.colorScheme.errorContainer,
-                content = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.DeleteOutline,
                 onClick = onDelete,
+                containerColor = p.negativeSoft,
+                contentColor = p.negative,
+                height = 48.dp,
+                modifier = Modifier.weight(1f),
             )
-        }
-    }
-}
-
-@Composable
-private fun CopyableField(label: String, value: String, onCopy: () -> Unit) {
-    Column {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(Dimens.SpacingXs))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Row(
-                modifier = Modifier.padding(start = Dimens.SpacingLg, end = Dimens.SpacingXs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(vertical = 14.dp),
-                )
-                IconButton(onClick = onCopy) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy $label",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Dimens.IconSizeSm),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PasswordField(value: String, onCopy: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    Column {
-        Text(
-            text = "Password",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(Dimens.SpacingXs))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Row(
-                modifier = Modifier.padding(start = Dimens.SpacingLg, end = Dimens.SpacingXs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    // Masked by default so a shoulder-surfer doesn't get it for free.
-                    text = if (visible) value else "•".repeat(value.length.coerceIn(8, 16)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(vertical = 14.dp),
-                )
-                IconButton(onClick = { visible = !visible }) {
-                    Icon(
-                        imageVector = if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                        contentDescription = if (visible) "Hide password" else "Show password",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Dimens.IconSizeSm),
-                    )
-                }
-                IconButton(onClick = onCopy) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy password",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(Dimens.IconSizeSm),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionButton(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    container: androidx.compose.ui.graphics.Color,
-    content: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = container,
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(Dimens.SpacingSm))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = content,
+            PrimaryPillButton(
+                text = "Edit",
+                icon = Icons.Rounded.Edit,
+                onClick = onEdit,
+                height = 48.dp,
+                modifier = Modifier.weight(1f),
             )
         }
     }
