@@ -3,11 +3,9 @@ package com.dev.trackone.feature.credential.presentation.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,8 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VpnKey
@@ -38,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.dev.trackone.core.ui.soft.ChipTone
 import com.dev.trackone.core.ui.soft.IconTile
 import com.dev.trackone.core.ui.soft.LetterAvatar
-import com.dev.trackone.core.ui.soft.MiniStatTile
 import com.dev.trackone.core.ui.soft.PillTabs
 import com.dev.trackone.core.ui.soft.SectionHeader
 import com.dev.trackone.core.ui.soft.SoftCard
@@ -54,8 +49,8 @@ private val Gutter = Modifier.padding(horizontal = 20.dp)
 
 /**
  * Credential home — self-contained (own header), matching the Expiry and
- * Expense modules: header, persistent search, category pills, a quick health
- * check, and a list of services grouped by title.
+ * Expense modules: header, persistent search, category pills, and a list of
+ * services grouped by title.
  */
 @Composable
 fun CredentialHomeScreen(
@@ -74,9 +69,6 @@ fun CredentialHomeScreen(
             .groupBy { it.title }
             .toSortedMap(String.CASE_INSENSITIVE_ORDER)
             .map { (title, items) -> title to items }
-    }
-    val weakCount = remember(uiState.items) {
-        uiState.items.count { it.password.isNotBlank() && isWeakPassword(it.password) }
     }
     val filtering = uiState.searchQuery.isNotBlank() || uiState.selectedCategory != null
 
@@ -158,36 +150,6 @@ fun CredentialHomeScreen(
             }
 
             else -> {
-                item {
-                    Row(
-                        modifier = Gutter
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MiniStatTile(
-                            icon = Icons.Rounded.Key,
-                            value = uiState.items.size.toString(),
-                            label = "Accounts",
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                        MiniStatTile(
-                            icon = Icons.Rounded.Star,
-                            value = uiState.favoriteItems.size.toString(),
-                            label = "Favourites",
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                        MiniStatTile(
-                            icon = Icons.Rounded.Lock,
-                            value = weakCount.toString(),
-                            label = "Weak",
-                            highlighted = weakCount > 0,
-                            valueColor = if (weakCount > 0) p.negative else p.textPrimary,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
-                }
-
                 item {
                     SectionHeader(
                         title = if (filtering) "Results" else "All accounts",

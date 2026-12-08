@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -118,6 +117,8 @@ fun SoftTextField(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val p = SoftTheme.palette
     val interaction = remember { MutableInteractionSource() }
@@ -138,9 +139,10 @@ fun SoftTextField(
             value = value,
             onValueChange = onValueChange,
             interactionSource = interaction,
+            enabled = enabled,
             singleLine = singleLine,
             minLines = minLines,
-            textStyle = textStyle,
+            textStyle = if (enabled) textStyle else textStyle.copy(color = p.textSecondary),
             cursorBrush = SolidColor(p.forest),
             visualTransformation = visualTransformation,
             keyboardOptions = KeyboardOptions(
@@ -148,6 +150,7 @@ fun SoftTextField(
                 keyboardType = keyboardType,
                 imeAction = imeAction,
             ),
+            keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth(),
             decorationBox = { inner ->
                 Row(
@@ -494,59 +497,6 @@ fun softSwitchColors(): SwitchColors {
         uncheckedTrackColor = p.track,
         uncheckedBorderColor = p.track,
     )
-}
-
-/**
- * Compact count tile for a row of three ("Active 12 / Soon 3 / Expired 1").
- * [highlighted] gives it the peach wash.
- */
-@Composable
-fun MiniStatTile(
-    icon: ImageVector,
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-    valueColor: Color = SoftTheme.palette.textPrimary,
-) {
-    val p = SoftTheme.palette
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                if (highlighted) {
-                    Brush.linearGradient(
-                        listOf(p.peachSoft, p.peach.copy(alpha = if (p.isDark) 0.35f else 0.75f)),
-                    )
-                } else {
-                    SolidColor(p.tile)
-                },
-            )
-            .border(1.dp, p.cardBorder, shape)
-            .padding(14.dp),
-    ) {
-        IconTile(
-            icon = icon,
-            tint = p.textPrimary,
-            background = if (highlighted) p.tile.copy(alpha = if (p.isDark) 0.25f else 0.7f) else p.track,
-            size = 32.dp,
-            iconSize = 17.dp,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        AutoSizeText(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = valueColor,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = p.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /**

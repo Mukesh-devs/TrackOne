@@ -5,11 +5,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.NorthEast
@@ -64,7 +60,6 @@ import com.dev.trackone.core.ui.soft.CircleIconButton
 import com.dev.trackone.core.ui.soft.ComparisonBar
 import com.dev.trackone.core.ui.soft.IconTile
 import com.dev.trackone.core.ui.soft.LetterAvatar
-import com.dev.trackone.core.ui.soft.MiniStatTile
 import com.dev.trackone.core.ui.soft.SegmentedTabs
 import com.dev.trackone.core.ui.soft.SoftCard
 import com.dev.trackone.core.ui.soft.SoftEmptyState
@@ -87,7 +82,7 @@ private enum class ExpiryFilter(val label: String) {
 
 /**
  * Expiry home — a self-contained screen (own header, no shared app chrome):
- * search, a count of where things stand, the next item to run out, and every
+ * search, the upcoming item, and every
  * item sorted soonest-first. Tap an item for its detail; swipe an expired item
  * left to trash it.
  */
@@ -126,8 +121,6 @@ fun ExpiryHomeScreen(
                 }
             }
     }
-    val expiredCount = tracked.count { it.state(now) == ExpiryState.EXPIRED }
-    val soonCount = tracked.count { it.state(now) == ExpiryState.SOON || it.state(now) == ExpiryState.URGENT }
     val nextUp = tracked.firstOrNull { it.expiryDate >= now }
 
     // Scrolling means the user has moved on from the search field. Without this
@@ -203,39 +196,11 @@ fun ExpiryHomeScreen(
             }
 
             else -> {
-                item {
-                    Row(
-                        modifier = Gutter
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MiniStatTile(
-                            icon = Icons.Rounded.EventAvailable,
-                            value = (tracked.size - expiredCount).toString(),
-                            label = "Active",
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                        MiniStatTile(
-                            icon = Icons.Rounded.Schedule,
-                            value = soonCount.toString(),
-                            label = "Due soon",
-                            highlighted = true,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                        MiniStatTile(
-                            icon = Icons.Rounded.EventBusy,
-                            value = expiredCount.toString(),
-                            label = "Expired",
-                            valueColor = if (expiredCount > 0) p.negative else p.textPrimary,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
-                }
-
-                if (nextUp != null && query.isBlank() && filter == ExpiryFilter.ALL) {
-                    item {
-                        NextUpCard(item = nextUp, now = now, onOpen = { open(nextUp) }, modifier = Gutter)
+                // Stays put whichever tab is selected; hidden only while
+                // searching, or when nothing is left to expire.
+                if (nextUp != null && query.isBlank()) {
+                    item(key = "upcoming") {
+                        UpcomingCard(item = nextUp, now = now, onOpen = { open(nextUp) }, modifier = Gutter)
                     }
                 }
 
@@ -283,29 +248,39 @@ fun ExpiryHomeScreen(
     }
 }
 
-// ── Next up ───────────────────────────────────────────────────────────────────
+// ── Upcoming ──────────────────────────────────────────────────────────────────
 
+/**
+ * The next item to run out. Kept compact — the name rides in the header and
+ * the term bar sits straight on the card — so the list below gets the room.
+ */
 @Composable
-private fun NextUpCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun UpcomingCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val p = SoftTheme.palette
     val state = item.state(now)
     val days = DateUtils.daysUntil(item.expiryDate)
     val used = item.termUsed(now)
 
-    SoftCard(modifier = modifier.fillMaxWidth()) {
+    SoftCard(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(
                 icon = Icons.Rounded.Event,
                 tint = p.textPrimary,
                 background = p.tile,
-                size = 46.dp,
-                iconSize = 22.dp,
+                size = 42.dp,
+                iconSize = 20.dp,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Next to expire", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Text("Upcoming", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 Text(
-                    text = item.provider.ifBlank { item.name },
+                    text = listOf(item.displayName, item.provider)
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textSecondary,
                     maxLines = 1,
@@ -316,17 +291,17 @@ private fun NextUpCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier
                 icon = Icons.Rounded.NorthEast,
                 contentDescription = "Open ${item.displayName}",
                 onClick = onOpen,
-                size = 44.dp,
-                iconSize = 20.dp,
+                size = 42.dp,
+                iconSize = 18.dp,
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             AutoSizeText(
                 text = if (days == 0L) "Today" else days.toString(),
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                 color = p.textPrimary,
                 modifier = Modifier.weight(1f, fill = false),
             )
@@ -336,7 +311,6 @@ private fun NextUpCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier
                     text = if (days == 1L) "day left" else "days left",
                     style = MaterialTheme.typography.titleMedium,
                     color = p.textSecondary,
-                    modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
@@ -344,36 +318,17 @@ private fun NextUpCard(item: ExpiryItem, now: Long, onOpen: () -> Unit, modifier
                 text = DateUtils.formatDate(item.expiryDate, "dd MMM yyyy"),
                 tone = state.tone(),
                 filled = true,
-                modifier = Modifier.padding(bottom = 10.dp),
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val innerShape = RoundedCornerShape(22.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(innerShape)
-                .background(p.tile)
-                .border(1.dp, p.cardBorder, innerShape)
-                .padding(16.dp),
-        ) {
-            Text(
-                text = item.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                color = p.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            ComparisonBar(
-                label = "Term used",
-                value = "${(used * 100).roundToInt()}%",
-                fraction = used,
-                color = if (state == ExpiryState.ACTIVE) p.mint else p.peach,
-            )
-        }
+        ComparisonBar(
+            label = "Term used",
+            value = "${(used * 100).roundToInt()}%",
+            fraction = used,
+            color = if (state == ExpiryState.ACTIVE) p.mint else p.peach,
+        )
     }
 }
 
